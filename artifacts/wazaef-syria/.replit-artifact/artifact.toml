@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "وظائف سوريا"
+version = "1.0.0"
+id = "artifacts/wazaef-syria"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19006
+
+[services.development]
+run = "pnpm --filter @workspace/wazaef-syria run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/wazaef-syria", "run", "build" ]
+publicDir = "artifacts/wazaef-syria/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19006"
+BASE_PATH = "/"
