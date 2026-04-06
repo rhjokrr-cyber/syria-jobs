@@ -2,7 +2,7 @@ import { Link } from "wouter";
 import { MapPin, Clock, Briefcase, ChevronLeft } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { ar } from "date-fns/locale";
-import { Job } from "@workspace/api-client-react/src/generated/api.schemas";
+import type { Job } from "@workspace/api-client-react";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";

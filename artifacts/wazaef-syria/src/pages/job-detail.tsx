@@ -1,5 +1,5 @@
 import { Layout } from "@/components/layout";
-import { useGetJob, useDeleteJob } from "@workspace/api-client-react";
+import { useGetJob, useDeleteJob, getGetJobQueryKey } from "@workspace/api-client-react";
 import { useLocation, useParams } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -30,6 +30,7 @@ export default function JobDetail() {
 
   const { data: job, isLoading, error } = useGetJob(id, {
     query: {
+      queryKey: getGetJobQueryKey(id),
       enabled: !isNaN(id) && id > 0,
       retry: false
     }
