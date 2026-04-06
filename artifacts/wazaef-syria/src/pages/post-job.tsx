@@ -52,6 +52,7 @@ export default function PostJob() {
   const selectedProvinceId = form.watch("provinceId");
   const selectedProvince = provinces?.find(p => p.id === selectedProvinceId);
   const districts = selectedProvince?.districts || [];
+  const hasProvinces = (provinces?.length ?? 0) > 0;
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
@@ -134,10 +135,14 @@ export default function PostJob() {
                                 field.onChange(parseInt(event.target.value, 10));
                                 form.setValue("districtId", 0);
                               }}
-                              disabled={provincesLoading}
+                              disabled={provincesLoading || !hasProvinces}
                             >
                               <option value="" disabled>
-                                اختر المحافظة
+                                {provincesLoading
+                                  ? "جاري تحميل المحافظات..."
+                                  : hasProvinces
+                                    ? "اختر المحافظة"
+                                    : "لا توجد محافظات"}
                               </option>
                               {provinces?.map((p) => (
                                 <option key={p.id} value={p.id.toString()}>
@@ -146,6 +151,11 @@ export default function PostJob() {
                               ))}
                             </select>
                           </FormControl>
+                          {!provincesLoading && !hasProvinces && (
+                            <p className="text-sm text-muted-foreground">
+                              لا توجد بيانات محافظات في قاعدة البيانات.
+                            </p>
+                          )}
                           <FormMessage />
                         </FormItem>
                       )}
