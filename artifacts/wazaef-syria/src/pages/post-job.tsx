@@ -16,13 +16,6 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Briefcase, Loader2, Send } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -132,25 +125,27 @@ export default function PostJob() {
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel className="text-base font-bold">المحافظة <span className="text-destructive">*</span></FormLabel>
-                          <Select 
-                            onValueChange={(val) => {
-                              field.onChange(parseInt(val));
-                              form.setValue("districtId", 0); // reset district
-                            }}
-                            defaultValue={field.value ? field.value.toString() : ""}
-                            disabled={provincesLoading}
-                          >
-                            <FormControl>
-                              <SelectTrigger className="h-12" dir="rtl">
-                                <SelectValue placeholder="اختر المحافظة" />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent dir="rtl">
+                          <FormControl>
+                            <select
+                              dir="rtl"
+                              className="flex h-12 w-full rounded-md border border-input bg-background px-3 py-2 text-base shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                              value={field.value ? field.value.toString() : ""}
+                              onChange={(event) => {
+                                field.onChange(parseInt(event.target.value, 10));
+                                form.setValue("districtId", 0);
+                              }}
+                              disabled={provincesLoading}
+                            >
+                              <option value="" disabled>
+                                اختر المحافظة
+                              </option>
                               {provinces?.map((p) => (
-                                <SelectItem key={p.id} value={p.id.toString()}>{p.name}</SelectItem>
+                                <option key={p.id} value={p.id.toString()}>
+                                  {p.name}
+                                </option>
                               ))}
-                            </SelectContent>
-                          </Select>
+                            </select>
+                          </FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
