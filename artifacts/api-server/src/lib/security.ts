@@ -240,3 +240,52 @@ export async function clearFailedAttempts(
 export function getRequestIdentity(request: Request): string {
   return request.ip || request.socket.remoteAddress || "unknown";
 }
+
+function sendRateLimitResponse(
+  response: Response,
+  retryAfterSeconds: number,
+): void {
+  response.setHeader("Retry-After", String(retryAfterSeconds));
+  response.status(429).json({ error: "محاولات كثيرة. حاول مرة أخرى لاحقاً." });
+}
+
+export async function authorizePinMutation(
+  request: Request,
+  response: Response,
+  scope: string,
+  resourceId: number,
+  pinHash: string | null,
+  submittedPin: string | undefined,
+): Promise<boolean> {
+  if (isAdminAuthenticated(request)) {
+    return true;
+  }
+
+  if (!hasSessionSecret()) {
+    response.status(503).json({ error: "إعدادات الحماية غير مكتملة." });
+    return false;
+  }
+
+  const identity = `${getRequestIdentity(request)}:${resourceId}`;
+  const attemptStatus = await getAttemptStatus(scope, identity);
+  if (attemptStatus.blocked) {
+    sendRateLimitResponse(response, attemptStatus.retryAfterSeconds);
+    return false;
+  }
+
+  if (await verifyPin(submittedPin, pinHash)) {
+    await clearFailedAttempts(scope, identity);
+    return true;
+  }
+
+  const failureStatus = await recordFailedAttempt(scope, identity);
+  if (failureStatus.blocked) {
+    sendRateLimitResponse(response, failureStatus.retryAfterSeconds);
+    return false;
+  }
+
+  response
+    .status(403)
+    .json({ error: "رمز PIN غير صحيح أو غير متوفر لهذا الإعلان." });
+  return false;
+}

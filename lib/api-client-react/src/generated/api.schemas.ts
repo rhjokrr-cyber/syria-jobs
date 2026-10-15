@@ -104,14 +104,178 @@ export interface JobStats {
   recentCount: number;
 }
 
+export type JobSeekerContactMethod =
+  (typeof JobSeekerContactMethod)[keyof typeof JobSeekerContactMethod];
+
+export const JobSeekerContactMethod = {
+  whatsapp: "whatsapp",
+  phone: "phone",
+} as const;
+
+export interface JobSeeker {
+  id: number;
+  name: string;
+  profession: string;
+  provinceId: number;
+  provinceName: string;
+  districtId: number;
+  districtName: string;
+  experienceYears: number;
+  skills: string[];
+  bio: string;
+  /** @nullable */
+  desiredJobType: string | null;
+  contactMethod: JobSeekerContactMethod;
+  contact: string;
+  createdAt: string;
+  isHidden: boolean;
+}
+
+/**
+ * @nullable
+ */
+export type JobSeekerInputDesiredJobType =
+  | (typeof JobSeekerInputDesiredJobType)[keyof typeof JobSeekerInputDesiredJobType]
+  | null;
+
+export const JobSeekerInputDesiredJobType = {
+  دوام_كامل: "دوام كامل",
+  دوام_جزئي: "دوام جزئي",
+  عمل_عن_بعد: "عمل عن بعد",
+  عمل_حر: "عمل حر",
+} as const;
+
+export type JobSeekerInputContactMethod =
+  (typeof JobSeekerInputContactMethod)[keyof typeof JobSeekerInputContactMethod];
+
+export const JobSeekerInputContactMethod = {
+  whatsapp: "whatsapp",
+  phone: "phone",
+} as const;
+
+export interface JobSeekerInput {
+  /**
+   * @minLength 2
+   * @maxLength 120
+   */
+  name: string;
+  /**
+   * @minLength 2
+   * @maxLength 120
+   */
+  profession: string;
+  districtId: number;
+  /**
+   * @minimum 0
+   * @maximum 60
+   */
+  experienceYears: number;
+  /** @maxItems 20 */
+  skills: string[];
+  /**
+   * @minLength 20
+   * @maxLength 1000
+   */
+  bio: string;
+  /** @nullable */
+  desiredJobType: JobSeekerInputDesiredJobType;
+  contactMethod: JobSeekerInputContactMethod;
+  /**
+   * @minLength 5
+   * @maxLength 50
+   */
+  contact: string;
+  /** @pattern ^\d{4}$ */
+  pin: string;
+}
+
+/**
+ * @nullable
+ */
+export type JobSeekerUpdateDesiredJobType =
+  | (typeof JobSeekerUpdateDesiredJobType)[keyof typeof JobSeekerUpdateDesiredJobType]
+  | null;
+
+export const JobSeekerUpdateDesiredJobType = {
+  دوام_كامل: "دوام كامل",
+  دوام_جزئي: "دوام جزئي",
+  عمل_عن_بعد: "عمل عن بعد",
+  عمل_حر: "عمل حر",
+} as const;
+
+export type JobSeekerUpdateContactMethod =
+  (typeof JobSeekerUpdateContactMethod)[keyof typeof JobSeekerUpdateContactMethod];
+
+export const JobSeekerUpdateContactMethod = {
+  whatsapp: "whatsapp",
+  phone: "phone",
+} as const;
+
+export interface JobSeekerUpdate {
+  /**
+   * @minLength 2
+   * @maxLength 120
+   */
+  name: string;
+  /**
+   * @minLength 2
+   * @maxLength 120
+   */
+  profession: string;
+  districtId: number;
+  /**
+   * @minimum 0
+   * @maximum 60
+   */
+  experienceYears: number;
+  /** @maxItems 20 */
+  skills: string[];
+  /**
+   * @minLength 20
+   * @maxLength 1000
+   */
+  bio: string;
+  /** @nullable */
+  desiredJobType: JobSeekerUpdateDesiredJobType;
+  contactMethod: JobSeekerUpdateContactMethod;
+  /**
+   * @minLength 5
+   * @maxLength 50
+   */
+  contact: string;
+  /** @pattern ^\d{4}$ */
+  pin?: string;
+}
+
+export interface JobSeekerVisibilityUpdate {
+  isHidden: boolean;
+}
+
+export interface JobSeekersListResponse {
+  jobSeekers: JobSeeker[];
+  total: number;
+}
+
 export type ListJobsParams = {
   province?: string;
   district?: string;
   search?: string;
+  /**
+   * Search job title, description, or job type
+   */
+  profession?: string;
   limit?: number;
   offset?: number;
 };
 
 export type ListRecentJobsParams = {
   limit?: number;
+};
+
+export type ListJobSeekersParams = {
+  profession?: string;
+  province?: string;
+  district?: string;
+  limit?: number;
+  offset?: number;
 };

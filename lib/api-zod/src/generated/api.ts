@@ -40,6 +40,10 @@ export const ListJobsQueryParams = zod.object({
   province: zod.coerce.string().optional(),
   district: zod.coerce.string().optional(),
   search: zod.coerce.string().optional(),
+  profession: zod.coerce
+    .string()
+    .optional()
+    .describe("Search job title, description, or job type"),
   limit: zod.coerce.number().default(listJobsQueryLimitDefault),
   offset: zod.coerce.number().default(listJobsQueryOffsetDefault),
 });
@@ -268,3 +272,279 @@ export const ListRecentJobsResponseItem = zod.object({
   isHidden: zod.boolean(),
 });
 export const ListRecentJobsResponse = zod.array(ListRecentJobsResponseItem);
+
+/**
+ * @summary Search public job seeker profiles
+ */
+export const listJobSeekersQueryLimitDefault = 50;
+export const listJobSeekersQueryOffsetDefault = 0;
+
+export const ListJobSeekersQueryParams = zod.object({
+  profession: zod.coerce.string().optional(),
+  province: zod.coerce.string().optional(),
+  district: zod.coerce.string().optional(),
+  limit: zod.coerce.number().default(listJobSeekersQueryLimitDefault),
+  offset: zod.coerce.number().default(listJobSeekersQueryOffsetDefault),
+});
+
+export const ListJobSeekersResponse = zod.object({
+  jobSeekers: zod.array(
+    zod.object({
+      id: zod.number(),
+      name: zod.string(),
+      profession: zod.string(),
+      provinceId: zod.number(),
+      provinceName: zod.string(),
+      districtId: zod.number(),
+      districtName: zod.string(),
+      experienceYears: zod.number(),
+      skills: zod.array(zod.string()),
+      bio: zod.string(),
+      desiredJobType: zod.string().nullable(),
+      contactMethod: zod.enum(["whatsapp", "phone"]),
+      contact: zod.string(),
+      createdAt: zod.coerce.date(),
+      isHidden: zod.boolean(),
+    }),
+  ),
+  total: zod.number(),
+});
+
+/**
+ * @summary Publish a job seeker profile
+ */
+export const createJobSeekerBodyNameMin = 2;
+export const createJobSeekerBodyNameMax = 120;
+
+export const createJobSeekerBodyProfessionMin = 2;
+export const createJobSeekerBodyProfessionMax = 120;
+
+export const createJobSeekerBodyExperienceYearsMin = 0;
+export const createJobSeekerBodyExperienceYearsMax = 60;
+
+export const createJobSeekerBodySkillsItemMax = 50;
+
+export const createJobSeekerBodySkillsMax = 20;
+
+export const createJobSeekerBodyBioMin = 20;
+export const createJobSeekerBodyBioMax = 1000;
+
+export const createJobSeekerBodyContactMin = 5;
+export const createJobSeekerBodyContactMax = 50;
+
+export const createJobSeekerBodyPinRegExp = new RegExp("^\\d{4}$");
+
+export const CreateJobSeekerBody = zod.object({
+  name: zod
+    .string()
+    .min(createJobSeekerBodyNameMin)
+    .max(createJobSeekerBodyNameMax),
+  profession: zod
+    .string()
+    .min(createJobSeekerBodyProfessionMin)
+    .max(createJobSeekerBodyProfessionMax),
+  districtId: zod.number(),
+  experienceYears: zod
+    .number()
+    .min(createJobSeekerBodyExperienceYearsMin)
+    .max(createJobSeekerBodyExperienceYearsMax),
+  skills: zod
+    .array(zod.string().min(1).max(createJobSeekerBodySkillsItemMax))
+    .max(createJobSeekerBodySkillsMax),
+  bio: zod
+    .string()
+    .min(createJobSeekerBodyBioMin)
+    .max(createJobSeekerBodyBioMax),
+  desiredJobType: zod
+    .union([
+      zod.literal("دوام كامل"),
+      zod.literal("دوام جزئي"),
+      zod.literal("عمل عن بعد"),
+      zod.literal("عمل حر"),
+      zod.literal(null),
+    ])
+    .nullable(),
+  contactMethod: zod.enum(["whatsapp", "phone"]),
+  contact: zod
+    .string()
+    .min(createJobSeekerBodyContactMin)
+    .max(createJobSeekerBodyContactMax),
+  pin: zod.string().regex(createJobSeekerBodyPinRegExp),
+});
+
+/**
+ * @summary Get a public job seeker profile
+ */
+export const GetJobSeekerParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetJobSeekerResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  profession: zod.string(),
+  provinceId: zod.number(),
+  provinceName: zod.string(),
+  districtId: zod.number(),
+  districtName: zod.string(),
+  experienceYears: zod.number(),
+  skills: zod.array(zod.string()),
+  bio: zod.string(),
+  desiredJobType: zod.string().nullable(),
+  contactMethod: zod.enum(["whatsapp", "phone"]),
+  contact: zod.string(),
+  createdAt: zod.coerce.date(),
+  isHidden: zod.boolean(),
+});
+
+/**
+ * @summary Update a profile using its PIN or an administrator session
+ */
+export const UpdateJobSeekerParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const updateJobSeekerBodyNameMin = 2;
+export const updateJobSeekerBodyNameMax = 120;
+
+export const updateJobSeekerBodyProfessionMin = 2;
+export const updateJobSeekerBodyProfessionMax = 120;
+
+export const updateJobSeekerBodyExperienceYearsMin = 0;
+export const updateJobSeekerBodyExperienceYearsMax = 60;
+
+export const updateJobSeekerBodySkillsItemMax = 50;
+
+export const updateJobSeekerBodySkillsMax = 20;
+
+export const updateJobSeekerBodyBioMin = 20;
+export const updateJobSeekerBodyBioMax = 1000;
+
+export const updateJobSeekerBodyContactMin = 5;
+export const updateJobSeekerBodyContactMax = 50;
+
+export const updateJobSeekerBodyPinRegExp = new RegExp("^\\d{4}$");
+
+export const UpdateJobSeekerBody = zod.object({
+  name: zod
+    .string()
+    .min(updateJobSeekerBodyNameMin)
+    .max(updateJobSeekerBodyNameMax),
+  profession: zod
+    .string()
+    .min(updateJobSeekerBodyProfessionMin)
+    .max(updateJobSeekerBodyProfessionMax),
+  districtId: zod.number(),
+  experienceYears: zod
+    .number()
+    .min(updateJobSeekerBodyExperienceYearsMin)
+    .max(updateJobSeekerBodyExperienceYearsMax),
+  skills: zod
+    .array(zod.string().min(1).max(updateJobSeekerBodySkillsItemMax))
+    .max(updateJobSeekerBodySkillsMax),
+  bio: zod
+    .string()
+    .min(updateJobSeekerBodyBioMin)
+    .max(updateJobSeekerBodyBioMax),
+  desiredJobType: zod
+    .union([
+      zod.literal("دوام كامل"),
+      zod.literal("دوام جزئي"),
+      zod.literal("عمل عن بعد"),
+      zod.literal("عمل حر"),
+      zod.literal(null),
+    ])
+    .nullable(),
+  contactMethod: zod.enum(["whatsapp", "phone"]),
+  contact: zod
+    .string()
+    .min(updateJobSeekerBodyContactMin)
+    .max(updateJobSeekerBodyContactMax),
+  pin: zod.string().regex(updateJobSeekerBodyPinRegExp).optional(),
+});
+
+export const UpdateJobSeekerResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  profession: zod.string(),
+  provinceId: zod.number(),
+  provinceName: zod.string(),
+  districtId: zod.number(),
+  districtName: zod.string(),
+  experienceYears: zod.number(),
+  skills: zod.array(zod.string()),
+  bio: zod.string(),
+  desiredJobType: zod.string().nullable(),
+  contactMethod: zod.enum(["whatsapp", "phone"]),
+  contact: zod.string(),
+  createdAt: zod.coerce.date(),
+  isHidden: zod.boolean(),
+});
+
+/**
+ * @summary Delete a profile using its PIN or an administrator session
+ */
+export const DeleteJobSeekerParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const deleteJobSeekerBodyPinRegExp = new RegExp("^\\d{4}$");
+
+export const DeleteJobSeekerBody = zod.object({
+  pin: zod.string().regex(deleteJobSeekerBodyPinRegExp).optional(),
+});
+
+/**
+ * @summary Hide or restore a job seeker profile (administrator only)
+ */
+export const SetJobSeekerVisibilityParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const SetJobSeekerVisibilityBody = zod.object({
+  isHidden: zod.boolean(),
+});
+
+export const SetJobSeekerVisibilityResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  profession: zod.string(),
+  provinceId: zod.number(),
+  provinceName: zod.string(),
+  districtId: zod.number(),
+  districtName: zod.string(),
+  experienceYears: zod.number(),
+  skills: zod.array(zod.string()),
+  bio: zod.string(),
+  desiredJobType: zod.string().nullable(),
+  contactMethod: zod.enum(["whatsapp", "phone"]),
+  contact: zod.string(),
+  createdAt: zod.coerce.date(),
+  isHidden: zod.boolean(),
+});
+
+/**
+ * @summary List all job seeker profiles, including hidden profiles
+ */
+export const ListAdminJobSeekersResponse = zod.object({
+  jobSeekers: zod.array(
+    zod.object({
+      id: zod.number(),
+      name: zod.string(),
+      profession: zod.string(),
+      provinceId: zod.number(),
+      provinceName: zod.string(),
+      districtId: zod.number(),
+      districtName: zod.string(),
+      experienceYears: zod.number(),
+      skills: zod.array(zod.string()),
+      bio: zod.string(),
+      desiredJobType: zod.string().nullable(),
+      contactMethod: zod.enum(["whatsapp", "phone"]),
+      contact: zod.string(),
+      createdAt: zod.coerce.date(),
+      isHidden: zod.boolean(),
+    }),
+  ),
+  total: zod.number(),
+});

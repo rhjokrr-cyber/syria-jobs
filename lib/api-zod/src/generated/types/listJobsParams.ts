@@ -10,6 +10,10 @@ export type ListJobsParams = {
   province?: string;
   district?: string;
   search?: string;
+  /**
+   * Search job title, description, or job type
+   */
+  profession?: string;
   limit?: number;
   offset?: number;
 };

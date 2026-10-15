@@ -14,24 +14,24 @@ export default function Jobs() {
   const searchParams = new URLSearchParams(searchString);
   const [, setLocation] = useLocation();
 
-  const [search, setSearch] = useState(searchParams.get("search") || "");
+  const [search, setSearch] = useState(searchParams.get("profession") || searchParams.get("search") || "");
   const [province, setProvince] = useState(searchParams.get("province") || "all");
   const [district, setDistrict] = useState(searchParams.get("district") || "all");
 
   const { data: provincesData } = useListProvinces();
   
   const queryParams = {
-    ...(search && { search }),
+    ...(search && { profession: search }),
     ...(province && province !== "all" && { province }),
     ...(district && district !== "all" && { district })
   };
 
-  const { data, isLoading } = useListJobs(queryParams);
+  const { data, isLoading, isError, refetch } = useListJobs(queryParams);
 
   // Sync state with URL params
   useEffect(() => {
     const params = new URLSearchParams();
-    if (search) params.set("search", search);
+    if (search) params.set("profession", search);
     if (province && province !== "all") params.set("province", province);
     if (district && district !== "all") params.set("district", district);
     
@@ -67,6 +67,7 @@ export default function Jobs() {
             <div className="relative flex-1">
               <Search className="absolute right-3 top-3 text-muted-foreground w-5 h-5" />
               <Input 
+                data-testid="input-job-search"
                 placeholder="ابحث عن وظيفة..." 
                 className="pl-4 pr-10 h-12"
                 value={search}
@@ -127,7 +128,7 @@ export default function Jobs() {
           </h2>
         </div>
 
-        {isLoading ? (
+        {isError ? <div role="alert" className="rounded-2xl border border-destructive/20 bg-card p-10 text-center"><p className="font-bold">تعذّر تحميل الوظائف</p><Button variant="outline" className="mt-4" onClick={() => refetch()}>إعادة المحاولة</Button></div> : isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[1, 2, 3, 4, 5, 6].map(i => <Skeleton key={i} className="h-64 w-full rounded-xl" />)}
           </div>

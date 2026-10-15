@@ -3,20 +3,27 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetAdminSessionQueryKey,
   getGetJobQueryKey,
+  getGetJobSeekerQueryKey,
   getGetJobStatsQueryKey,
   getListAdminJobsQueryKey,
+  getListAdminJobSeekersQueryKey,
   getListJobsQueryKey,
+  getListJobSeekersQueryKey,
   getListRecentJobsQueryKey,
   useAdminLogin,
   useAdminLogout,
   useDeleteJob,
   useGetAdminSession,
   useListAdminJobs,
+  useListAdminJobSeekers,
   useListProvinces,
+  useDeleteJobSeeker,
+  useSetJobSeekerVisibility,
   useSetJobVisibility,
+  useUpdateJobSeeker,
   useUpdateJob,
 } from "@workspace/api-client-react";
-import type { Job, JobUpdate } from "@workspace/api-client-react";
+import type { Job, JobUpdate, JobSeeker, JobSeekerUpdate, JobSeekerUpdateContactMethod, JobSeekerUpdateDesiredJobType } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -31,12 +38,16 @@ export default function Admin() {
   const sessionQuery = useGetAdminSession({ query: { queryKey: getGetAdminSessionQueryKey(), retry: false } });
   const authenticated = sessionQuery.data?.authenticated === true;
   const jobsQuery = useListAdminJobs({ query: { queryKey: getListAdminJobsQueryKey(), enabled: authenticated } });
+  const seekersQuery = useListAdminJobSeekers({ query: { queryKey: getListAdminJobSeekersQueryKey(), enabled: authenticated } });
   const provincesQuery = useListProvinces();
   const login = useAdminLogin();
   const logout = useAdminLogout();
   const deleteJob = useDeleteJob();
   const updateJob = useUpdateJob();
   const setVisibility = useSetJobVisibility();
+  const updateSeeker = useUpdateJobSeeker();
+  const deleteSeeker = useDeleteJobSeeker();
+  const setSeekerVisibility = useSetJobSeekerVisibility();
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
   const [search, setSearch] = useState("");
@@ -45,6 +56,9 @@ export default function Admin() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [actionError, setActionError] = useState("");
   const [draft, setDraft] = useState({ title: "", description: "", contact: "", provinceId: "", districtId: "", salary: "", jobType: "" });
+  const [seekerEdit, setSeekerEdit] = useState<number | null>(null);
+  const [seekerDelete, setSeekerDelete] = useState<number | null>(null);
+  const [seekerDraft, setSeekerDraft] = useState({ name: "", profession: "", districtId: "", experienceYears: "0", skills: "", bio: "", desiredJobType: "", contactMethod: "whatsapp" as JobSeekerUpdateContactMethod, contact: "" });
 
   const jobs = jobsQuery.data?.jobs ?? [];
   const filteredJobs = useMemo(() => jobs.filter((job) => {
@@ -52,6 +66,32 @@ export default function Admin() {
     const matchesVisibility = filter === "all" || (filter === "hidden" ? job.isHidden : !job.isHidden);
     return matchesSearch && matchesVisibility;
   }), [jobs, search, filter]);
+  const seekers = seekersQuery.data?.jobSeekers ?? [];
+  const refreshSeekerQueries = async (id?: number) => Promise.all([
+    queryClient.invalidateQueries({ queryKey: getListAdminJobSeekersQueryKey() }),
+    queryClient.invalidateQueries({ queryKey: getListJobSeekersQueryKey() }),
+    ...(id ? [queryClient.invalidateQueries({ queryKey: getGetJobSeekerQueryKey(id) })] : []),
+  ]);
+  const beginSeekerEdit = (seeker: JobSeeker) => {
+    setSeekerDraft({ name: seeker.name, profession: seeker.profession, districtId: String(seeker.districtId), experienceYears: String(seeker.experienceYears), skills: seeker.skills.join(", "), bio: seeker.bio, desiredJobType: seeker.desiredJobType ?? "", contactMethod: seeker.contactMethod, contact: seeker.contact });
+    setSeekerEdit(seeker.id);
+    setActionError("");
+  };
+  const saveSeekerEdit = async (event: FormEvent<HTMLFormElement>, seeker: JobSeeker) => {
+    event.preventDefault();
+    const data: JobSeekerUpdate = { name: seekerDraft.name.trim(), profession: seekerDraft.profession.trim(), districtId: Number(seekerDraft.districtId), experienceYears: Number(seekerDraft.experienceYears), skills: seekerDraft.skills.split(",").map(value => value.trim()).filter(Boolean).slice(0, 20), bio: seekerDraft.bio.trim(), desiredJobType: (seekerDraft.desiredJobType || null) as JobSeekerUpdateDesiredJobType, contactMethod: seekerDraft.contactMethod, contact: seekerDraft.contact.trim() };
+    if (!data.districtId || !data.skills.length || data.bio.length < 20) { setActionError("راجع موقع الملف والنبذة والمهارات."); return; }
+    try { await updateSeeker.mutateAsync({ id: seeker.id, data }); await refreshSeekerQueries(seeker.id); setSeekerEdit(null); setActionError(""); }
+    catch { setActionError("تعذّر حفظ ملف الباحث."); }
+  };
+  const removeSeeker = async (id: number) => {
+    try { await deleteSeeker.mutateAsync({ id, data: {} }); await refreshSeekerQueries(id); setSeekerDelete(null); }
+    catch { setActionError("تعذّر حذف ملف الباحث."); }
+  };
+  const toggleSeekerVisibility = async (seeker: JobSeeker) => {
+    try { await setSeekerVisibility.mutateAsync({ id: seeker.id, data: { isHidden: !seeker.isHidden } }); await refreshSeekerQueries(seeker.id); }
+    catch { setActionError("تعذّر تحديث ظهور الملف."); }
+  };
 
   const refreshListingQueries = async (id?: number) => Promise.all([
     queryClient.invalidateQueries({ queryKey: getListAdminJobsQueryKey() }),
@@ -260,6 +300,25 @@ export default function Admin() {
                 ))}
               </div>
             )}
+          </section>
+          <section className="mt-8 overflow-hidden rounded-[1.5rem] border border-border bg-card" data-testid="section-admin-job-seekers">
+            <header className="flex flex-col justify-between gap-3 border-b border-border p-5 sm:flex-row sm:items-center md:px-6"><div><h2 className="font-bold">ملفات الباحثين عن عمل</h2><p className="mt-1 text-xs text-muted-foreground">إدارة الملفات العامة وحالة ظهورها.</p></div><Badge variant="secondary">{seekers.length} ملف</Badge></header>
+            {seekersQuery.isLoading ? <div className="space-y-3 p-5">{[1,2,3].map(i=><Skeleton key={i} className="h-20 rounded-xl"/>)}</div> : seekersQuery.isError ? <div className="p-8 text-center"><p className="font-bold">تعذّر تحميل ملفات الباحثين</p><Button variant="outline" className="mt-3" onClick={()=>seekersQuery.refetch()} data-testid="button-retry-admin-seekers">إعادة المحاولة</Button></div> : seekers.length===0 ? <div className="p-10 text-center text-sm text-muted-foreground">لا توجد ملفات باحثين بعد.</div> : <div className="divide-y divide-border">
+              {seekers.map(seeker=><article key={seeker.id} data-testid={`row-admin-seeker-${seeker.id}`} className={`p-4 md:px-6 ${seeker.isHidden?"bg-muted/30":""}`}>
+                {seekerEdit===seeker.id ? <form onSubmit={event=>saveSeekerEdit(event,seeker)} className="space-y-3 rounded-xl border border-primary/20 bg-primary/[.025] p-4">
+                  <div className="flex items-center justify-between"><h3 className="font-bold">تعديل ملف {seeker.name}</h3><Button type="button" variant="ghost" size="icon" onClick={()=>setSeekerEdit(null)} aria-label="إلغاء التعديل"><X size={17}/></Button></div>
+                  <div className="grid gap-3 sm:grid-cols-2"><input aria-label="الاسم" data-testid={`input-admin-seeker-name-${seeker.id}`} className={fieldClass} value={seekerDraft.name} onChange={e=>setSeekerDraft({...seekerDraft,name:e.target.value})} required/><input aria-label="المهنة" className={fieldClass} value={seekerDraft.profession} onChange={e=>setSeekerDraft({...seekerDraft,profession:e.target.value})} required/></div>
+                  <div className="grid gap-3 sm:grid-cols-2"><select aria-label="المنطقة" className={fieldClass} value={seekerDraft.districtId} onChange={e=>setSeekerDraft({...seekerDraft,districtId:e.target.value})}><option value="">اختر المنطقة</option>{provincesQuery.data?.flatMap(province=>province.districts.map(district=><option key={district.id} value={district.id}>{province.name}، {district.name}</option>))}</select><input aria-label="سنوات الخبرة" type="number" min="0" max="60" className={fieldClass} value={seekerDraft.experienceYears} onChange={e=>setSeekerDraft({...seekerDraft,experienceYears:e.target.value})}/></div>
+                  <div><label className={labelClass}>المهارات مفصولة بفواصل</label><textarea className={`${fieldClass} min-h-20`} value={seekerDraft.skills} onChange={e=>setSeekerDraft({...seekerDraft,skills:e.target.value})}/><div className="mt-2 flex max-w-full flex-wrap gap-2 whitespace-normal [overflow-wrap:anywhere]">{seekerDraft.skills.split(",").filter(Boolean).map((skill,i)=><Badge key={`${skill}-${i}`} className="max-w-full whitespace-normal [overflow-wrap:anywhere]">{skill.trim()}</Badge>)}</div></div>
+                  <textarea aria-label="النبذة" className={`${fieldClass} min-h-24`} value={seekerDraft.bio} onChange={e=>setSeekerDraft({...seekerDraft,bio:e.target.value})} minLength={20} required/>
+                  <div className="grid gap-3 sm:grid-cols-3"><select aria-label="نوع العمل" className={fieldClass} value={seekerDraft.desiredJobType} onChange={e=>setSeekerDraft({...seekerDraft,desiredJobType:e.target.value})}><option value="">غير محدد</option><option>دوام كامل</option><option>دوام جزئي</option><option>عمل عن بعد</option><option>عمل حر</option></select><select aria-label="طريقة التواصل" className={fieldClass} value={seekerDraft.contactMethod} onChange={e=>setSeekerDraft({...seekerDraft,contactMethod:e.target.value as JobSeekerUpdateContactMethod})}><option value="whatsapp">واتساب</option><option value="phone">هاتف</option></select><input aria-label="رقم التواصل" className={fieldClass} value={seekerDraft.contact} onChange={e=>setSeekerDraft({...seekerDraft,contact:e.target.value})} required/></div>
+                  <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={()=>setSeekerEdit(null)}>إلغاء</Button><Button type="submit" disabled={updateSeeker.isPending} data-testid={`button-admin-save-seeker-${seeker.id}`}>{updateSeeker.isPending?"جارٍ الحفظ…":"حفظ الملف"}</Button></div>
+                </form> : <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">{seeker.name}</h3><Badge variant="outline" className={seeker.isHidden?"border-amber-500/30 text-amber-800":"border-primary/20 text-primary"}>{seeker.isHidden?"مخفي":"ظاهر"}</Badge><Badge variant="secondary">{seeker.profession}</Badge></div><p className="mt-2 text-xs text-muted-foreground">{seeker.provinceName}، {seeker.districtName} · {seeker.experienceYears} سنوات خبرة · ملف #{seeker.id}</p><p className="mt-2 line-clamp-1 text-sm text-muted-foreground">{seeker.bio}</p><div className="mt-2 flex max-w-full flex-wrap gap-1.5 whitespace-normal [overflow-wrap:anywhere]">{seeker.skills.map((skill,i)=><Badge key={`${skill}-${i}`} variant="outline" className="max-w-full whitespace-normal [overflow-wrap:anywhere]">{skill}</Badge>)}</div></div>
+                  <div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={()=>beginSeekerEdit(seeker)} data-testid={`button-admin-edit-seeker-${seeker.id}`}><Pencil size={14} className="ml-1"/>تعديل</Button><Button variant="outline" size="sm" onClick={()=>toggleSeekerVisibility(seeker)} disabled={setSeekerVisibility.isPending} data-testid={`button-admin-visibility-seeker-${seeker.id}`}>{seeker.isHidden?<><Eye size={14} className="ml-1"/>استعادة</>:<><EyeOff size={14} className="ml-1"/>إخفاء</>}</Button>{seekerDelete===seeker.id?<><Button size="sm" variant="outline" onClick={()=>setSeekerDelete(null)}>إلغاء</Button><Button size="sm" variant="destructive" disabled={deleteSeeker.isPending} onClick={()=>removeSeeker(seeker.id)} data-testid={`button-admin-confirm-delete-seeker-${seeker.id}`}>{deleteSeeker.isPending?"جارٍ الحذف…":"تأكيد الحذف"}</Button></>:<Button variant="ghost" size="sm" className="text-destructive" onClick={()=>setSeekerDelete(seeker.id)} data-testid={`button-admin-delete-seeker-${seeker.id}`}><Trash2 size={14} className="ml-1"/>حذف</Button>}</div>
+                </div>}
+              </article>)}
+            </div>}
           </section>
           <p className="mt-5 flex items-center justify-center gap-2 text-xs text-muted-foreground"><ShieldCheck size={14} /> لوحة الإدارة متاحة بجلسة آمنة من الخادم فقط.</p>
         </div>

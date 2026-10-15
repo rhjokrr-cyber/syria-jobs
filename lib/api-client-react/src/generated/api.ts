@@ -23,10 +23,16 @@ import type {
   Job,
   JobAuthorizationInput,
   JobInput,
+  JobSeeker,
+  JobSeekerInput,
+  JobSeekerUpdate,
+  JobSeekerVisibilityUpdate,
+  JobSeekersListResponse,
   JobStats,
   JobUpdate,
   JobVisibilityUpdate,
   JobsListResponse,
+  ListJobSeekersParams,
   ListJobsParams,
   ListRecentJobsParams,
   Province,
@@ -1181,6 +1187,610 @@ export function useListRecentJobs<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getListRecentJobsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Search public job seeker profiles
+ */
+export const getListJobSeekersUrl = (params?: ListJobSeekersParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/job-seekers?${stringifiedParams}`
+    : `/api/job-seekers`;
+};
+
+export const listJobSeekers = async (
+  params?: ListJobSeekersParams,
+  options?: RequestInit,
+): Promise<JobSeekersListResponse> => {
+  return customFetch<JobSeekersListResponse>(getListJobSeekersUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListJobSeekersQueryKey = (params?: ListJobSeekersParams) => {
+  return [`/api/job-seekers`, ...(params ? [params] : [])] as const;
+};
+
+export const getListJobSeekersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listJobSeekers>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListJobSeekersParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listJobSeekers>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListJobSeekersQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listJobSeekers>>> = ({
+    signal,
+  }) => listJobSeekers(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listJobSeekers>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListJobSeekersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listJobSeekers>>
+>;
+export type ListJobSeekersQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Search public job seeker profiles
+ */
+
+export function useListJobSeekers<
+  TData = Awaited<ReturnType<typeof listJobSeekers>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListJobSeekersParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listJobSeekers>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListJobSeekersQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Publish a job seeker profile
+ */
+export const getCreateJobSeekerUrl = () => {
+  return `/api/job-seekers`;
+};
+
+export const createJobSeeker = async (
+  jobSeekerInput: JobSeekerInput,
+  options?: RequestInit,
+): Promise<JobSeeker> => {
+  return customFetch<JobSeeker>(getCreateJobSeekerUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(jobSeekerInput),
+  });
+};
+
+export const getCreateJobSeekerMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createJobSeeker>>,
+    TError,
+    { data: BodyType<JobSeekerInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createJobSeeker>>,
+  TError,
+  { data: BodyType<JobSeekerInput> },
+  TContext
+> => {
+  const mutationKey = ["createJobSeeker"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createJobSeeker>>,
+    { data: BodyType<JobSeekerInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createJobSeeker(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateJobSeekerMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createJobSeeker>>
+>;
+export type CreateJobSeekerMutationBody = BodyType<JobSeekerInput>;
+export type CreateJobSeekerMutationError = ErrorType<void>;
+
+/**
+ * @summary Publish a job seeker profile
+ */
+export const useCreateJobSeeker = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createJobSeeker>>,
+    TError,
+    { data: BodyType<JobSeekerInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createJobSeeker>>,
+  TError,
+  { data: BodyType<JobSeekerInput> },
+  TContext
+> => {
+  return useMutation(getCreateJobSeekerMutationOptions(options));
+};
+
+/**
+ * @summary Get a public job seeker profile
+ */
+export const getGetJobSeekerUrl = (id: number) => {
+  return `/api/job-seekers/${id}`;
+};
+
+export const getJobSeeker = async (
+  id: number,
+  options?: RequestInit,
+): Promise<JobSeeker> => {
+  return customFetch<JobSeeker>(getGetJobSeekerUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetJobSeekerQueryKey = (id: number) => {
+  return [`/api/job-seekers/${id}`] as const;
+};
+
+export const getGetJobSeekerQueryOptions = <
+  TData = Awaited<ReturnType<typeof getJobSeeker>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getJobSeeker>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetJobSeekerQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getJobSeeker>>> = ({
+    signal,
+  }) => getJobSeeker(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getJobSeeker>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetJobSeekerQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getJobSeeker>>
+>;
+export type GetJobSeekerQueryError = ErrorType<void>;
+
+/**
+ * @summary Get a public job seeker profile
+ */
+
+export function useGetJobSeeker<
+  TData = Awaited<ReturnType<typeof getJobSeeker>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getJobSeeker>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetJobSeekerQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update a profile using its PIN or an administrator session
+ */
+export const getUpdateJobSeekerUrl = (id: number) => {
+  return `/api/job-seekers/${id}`;
+};
+
+export const updateJobSeeker = async (
+  id: number,
+  jobSeekerUpdate: JobSeekerUpdate,
+  options?: RequestInit,
+): Promise<JobSeeker> => {
+  return customFetch<JobSeeker>(getUpdateJobSeekerUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(jobSeekerUpdate),
+  });
+};
+
+export const getUpdateJobSeekerMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateJobSeeker>>,
+    TError,
+    { id: number; data: BodyType<JobSeekerUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateJobSeeker>>,
+  TError,
+  { id: number; data: BodyType<JobSeekerUpdate> },
+  TContext
+> => {
+  const mutationKey = ["updateJobSeeker"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateJobSeeker>>,
+    { id: number; data: BodyType<JobSeekerUpdate> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateJobSeeker(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateJobSeekerMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateJobSeeker>>
+>;
+export type UpdateJobSeekerMutationBody = BodyType<JobSeekerUpdate>;
+export type UpdateJobSeekerMutationError = ErrorType<void>;
+
+/**
+ * @summary Update a profile using its PIN or an administrator session
+ */
+export const useUpdateJobSeeker = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateJobSeeker>>,
+    TError,
+    { id: number; data: BodyType<JobSeekerUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateJobSeeker>>,
+  TError,
+  { id: number; data: BodyType<JobSeekerUpdate> },
+  TContext
+> => {
+  return useMutation(getUpdateJobSeekerMutationOptions(options));
+};
+
+/**
+ * @summary Delete a profile using its PIN or an administrator session
+ */
+export const getDeleteJobSeekerUrl = (id: number) => {
+  return `/api/job-seekers/${id}`;
+};
+
+export const deleteJobSeeker = async (
+  id: number,
+  jobAuthorizationInput: JobAuthorizationInput,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteJobSeekerUrl(id), {
+    ...options,
+    method: "DELETE",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(jobAuthorizationInput),
+  });
+};
+
+export const getDeleteJobSeekerMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteJobSeeker>>,
+    TError,
+    { id: number; data: BodyType<JobAuthorizationInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteJobSeeker>>,
+  TError,
+  { id: number; data: BodyType<JobAuthorizationInput> },
+  TContext
+> => {
+  const mutationKey = ["deleteJobSeeker"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteJobSeeker>>,
+    { id: number; data: BodyType<JobAuthorizationInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return deleteJobSeeker(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteJobSeekerMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteJobSeeker>>
+>;
+export type DeleteJobSeekerMutationBody = BodyType<JobAuthorizationInput>;
+export type DeleteJobSeekerMutationError = ErrorType<void>;
+
+/**
+ * @summary Delete a profile using its PIN or an administrator session
+ */
+export const useDeleteJobSeeker = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteJobSeeker>>,
+    TError,
+    { id: number; data: BodyType<JobAuthorizationInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteJobSeeker>>,
+  TError,
+  { id: number; data: BodyType<JobAuthorizationInput> },
+  TContext
+> => {
+  return useMutation(getDeleteJobSeekerMutationOptions(options));
+};
+
+/**
+ * @summary Hide or restore a job seeker profile (administrator only)
+ */
+export const getSetJobSeekerVisibilityUrl = (id: number) => {
+  return `/api/job-seekers/${id}/visibility`;
+};
+
+export const setJobSeekerVisibility = async (
+  id: number,
+  jobSeekerVisibilityUpdate: JobSeekerVisibilityUpdate,
+  options?: RequestInit,
+): Promise<JobSeeker> => {
+  return customFetch<JobSeeker>(getSetJobSeekerVisibilityUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(jobSeekerVisibilityUpdate),
+  });
+};
+
+export const getSetJobSeekerVisibilityMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setJobSeekerVisibility>>,
+    TError,
+    { id: number; data: BodyType<JobSeekerVisibilityUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setJobSeekerVisibility>>,
+  TError,
+  { id: number; data: BodyType<JobSeekerVisibilityUpdate> },
+  TContext
+> => {
+  const mutationKey = ["setJobSeekerVisibility"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setJobSeekerVisibility>>,
+    { id: number; data: BodyType<JobSeekerVisibilityUpdate> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return setJobSeekerVisibility(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetJobSeekerVisibilityMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setJobSeekerVisibility>>
+>;
+export type SetJobSeekerVisibilityMutationBody =
+  BodyType<JobSeekerVisibilityUpdate>;
+export type SetJobSeekerVisibilityMutationError = ErrorType<void>;
+
+/**
+ * @summary Hide or restore a job seeker profile (administrator only)
+ */
+export const useSetJobSeekerVisibility = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setJobSeekerVisibility>>,
+    TError,
+    { id: number; data: BodyType<JobSeekerVisibilityUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setJobSeekerVisibility>>,
+  TError,
+  { id: number; data: BodyType<JobSeekerVisibilityUpdate> },
+  TContext
+> => {
+  return useMutation(getSetJobSeekerVisibilityMutationOptions(options));
+};
+
+/**
+ * @summary List all job seeker profiles, including hidden profiles
+ */
+export const getListAdminJobSeekersUrl = () => {
+  return `/api/admin/job-seekers`;
+};
+
+export const listAdminJobSeekers = async (
+  options?: RequestInit,
+): Promise<JobSeekersListResponse> => {
+  return customFetch<JobSeekersListResponse>(getListAdminJobSeekersUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAdminJobSeekersQueryKey = () => {
+  return [`/api/admin/job-seekers`] as const;
+};
+
+export const getListAdminJobSeekersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAdminJobSeekers>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminJobSeekers>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListAdminJobSeekersQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listAdminJobSeekers>>
+  > = ({ signal }) => listAdminJobSeekers({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminJobSeekers>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAdminJobSeekersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAdminJobSeekers>>
+>;
+export type ListAdminJobSeekersQueryError = ErrorType<void>;
+
+/**
+ * @summary List all job seeker profiles, including hidden profiles
+ */
+
+export function useListAdminJobSeekers<
+  TData = Awaited<ReturnType<typeof listAdminJobSeekers>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminJobSeekers>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminJobSeekersQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

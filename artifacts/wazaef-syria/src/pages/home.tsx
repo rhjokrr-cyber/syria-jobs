@@ -1,6 +1,6 @@
 import { Layout } from "@/components/layout";
 import { Link, useLocation } from "wouter";
-import { useGetJobStats, useListRecentJobs } from "@workspace/api-client-react";
+import { useGetJobStats, useListRecentJobs, useListJobSeekers } from "@workspace/api-client-react";
 import { Search, Briefcase, MapPin, Building2, Users, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,20 +9,23 @@ import { useState } from "react";
 import { JobCard } from "@/components/job-card";
 import { motion } from "framer-motion";
 import { Skeleton } from "@/components/ui/skeleton";
+import { JobSeekerCard } from "@/components/job-seeker-card";
 
 export default function Home() {
   const [searchQuery, setSearchQuery] = useState("");
+  const [browseType, setBrowseType] = useState<"jobs" | "seekers">("jobs");
   const [, setLocation] = useLocation();
   
-  const { data: stats, isLoading: statsLoading } = useGetJobStats();
-  const { data: recentJobs, isLoading: jobsLoading } = useListRecentJobs({ limit: 6 });
+  const { data: stats, isLoading: statsLoading, isError: statsError, refetch: refetchStats } = useGetJobStats();
+  const { data: recentJobs, isLoading: jobsLoading, isError: jobsError, refetch: refetchJobs } = useListRecentJobs({ limit: 6 });
+  const seekersQuery = useListJobSeekers({ limit: 6 });
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      setLocation(`/jobs?search=${encodeURIComponent(searchQuery.trim())}`);
+      setLocation(browseType === "jobs" ? `/jobs?profession=${encodeURIComponent(searchQuery.trim())}` : `/job-seekers?profession=${encodeURIComponent(searchQuery.trim())}`);
     } else {
-      setLocation("/jobs");
+      setLocation(browseType === "jobs" ? "/jobs" : "/job-seekers");
     }
   };
 
@@ -52,6 +55,10 @@ export default function Home() {
             </p>
           </motion.div>
 
+          <div className="mx-auto mb-3 flex w-fit rounded-xl border border-border bg-card p-1" role="tablist" aria-label="نوع التصفح">
+            <button type="button" role="tab" aria-selected={browseType === "jobs"} data-testid="tab-home-jobs" onClick={() => setBrowseType("jobs")} className={`rounded-lg px-6 py-2 text-sm font-bold transition ${browseType === "jobs" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>وظائف</button>
+            <button type="button" role="tab" aria-selected={browseType === "seekers"} data-testid="tab-home-seekers" onClick={() => setBrowseType("seekers")} className={`rounded-lg px-6 py-2 text-sm font-bold transition ${browseType === "seekers" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>باحثون عن عمل</button>
+          </div>
           <motion.form 
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -61,9 +68,10 @@ export default function Home() {
           >
             <div className="relative flex-1 flex items-center">
               <Search className="absolute right-4 text-muted-foreground w-5 h-5" />
-              <Input 
+                <Input 
+                  data-testid="input-home-search"
                 type="text" 
-                placeholder="ابحث عن مسمى وظيفي، شركة، أو مجال..." 
+                placeholder={browseType === "jobs" ? "ابحث عن مهنة أو مسمى وظيفي..." : "ابحث عن مهنة أو مهارة..."} 
                 className="pl-4 pr-12 h-14 bg-transparent border-0 focus-visible:ring-0 text-lg shadow-none"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -81,8 +89,10 @@ export default function Home() {
             transition={{ duration: 0.5, delay: 0.3 }}
             className="mt-12 flex flex-wrap justify-center gap-8 md:gap-16 text-muted-foreground"
           >
-            {statsLoading ? (
+          {statsLoading ? (
               <div className="flex justify-center gap-8 w-full"><Skeleton className="h-8 w-24" /><Skeleton className="h-8 w-24" /></div>
+            ) : statsError ? (
+              <div role="alert" className="w-full text-center text-sm text-destructive">تعذّر تحميل الإحصاءات. <button type="button" className="underline" onClick={() => refetchStats()}>إعادة المحاولة</button></div>
             ) : (
               <>
                 <div className="flex flex-col items-center">
@@ -122,6 +132,8 @@ export default function Home() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-24 w-full rounded-xl" />)}
             </div>
+          ) : statsError ? (
+            <div role="alert" className="rounded-xl border border-destructive/20 bg-card p-6 text-center"><p className="text-sm text-destructive">تعذّر تحميل المحافظات</p><Button variant="outline" className="mt-3" onClick={() => refetchStats()}>إعادة المحاولة</Button></div>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {stats?.jobsByProvince?.slice(0, 8).map((prov, i) => (
@@ -145,18 +157,26 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Recent Jobs */}
+      {/* Recent marketplace browse */}
       <section className="py-16 bg-muted/30 border-t border-border/50">
         <div className="container mx-auto px-4 max-w-6xl">
           <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold text-foreground mb-3">أحدث الفرص الوظيفية</h2>
-            <p className="text-muted-foreground">فرص جديدة تنتظرك، سارع بالتقديم</p>
+            <h2 className="text-3xl font-bold text-foreground mb-3">{browseType === "jobs" ? "أحدث الفرص الوظيفية" : "أشخاص جاهزون للعمل"}</h2>
+            <p className="text-muted-foreground">{browseType === "jobs" ? "فرص جديدة تنتظرك، سارع بالتقديم" : "تعرّف إلى أصحاب الخبرة في محافظتك"}</p>
           </div>
 
-          {jobsLoading ? (
+          {browseType === "seekers" ? (seekersQuery.isLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">{[1,2,3].map(i => <Skeleton key={i} className="h-64 w-full rounded-xl" />)}</div>
+          ) : seekersQuery.isError ? (
+            <div className="rounded-2xl border border-destructive/20 bg-card p-8 text-center"><p className="font-bold">تعذّر تحميل ملفات الباحثين</p><Button variant="outline" className="mt-4" onClick={() => seekersQuery.refetch()}>إعادة المحاولة</Button></div>
+          ) : seekersQuery.data?.jobSeekers?.length ? (
+            <><div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">{seekersQuery.data.jobSeekers.map((seeker, index) => <JobSeekerCard key={seeker.id} seeker={seeker} index={index}/>)}</div><div className="mt-12 text-center"><Link href="/job-seekers"><Button size="lg" className="rounded-full px-8">تصفح الباحثين عن عمل</Button></Link></div></>
+          ) : <div className="rounded-2xl border border-dashed bg-background py-12 text-center text-muted-foreground">لا توجد ملفات باحثين حالياً</div>) : jobsLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {[1, 2, 3, 4, 5, 6].map(i => <Skeleton key={i} className="h-64 w-full rounded-xl" />)}
             </div>
+          ) : jobsError ? (
+            <div role="alert" className="rounded-xl border border-destructive/20 bg-background p-8 text-center"><p className="font-bold">تعذّر تحميل أحدث الوظائف</p><Button variant="outline" className="mt-4" onClick={() => refetchJobs()}>إعادة المحاولة</Button></div>
           ) : recentJobs && recentJobs.length > 0 ? (
             <>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

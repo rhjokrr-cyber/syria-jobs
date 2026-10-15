@@ -16,6 +16,8 @@ tags:
     description: Provinces and districts
   - name: admin
     description: Administrator session and moderation
+  - name: jobSeekers
+    description: Public job seeker profiles
 paths:
   /healthz:
     get:
@@ -61,6 +63,11 @@ paths:
             type: string
         - name: search
           in: query
+          schema:
+            type: string
+        - name: profession
+          in: query
+          description: Search job title, description, or job type
           schema:
             type: string
         - name: limit
@@ -298,6 +305,182 @@ paths:
                 items:
                   $ref: "#/components/schemas/Job"
 
+  /job-seekers:
+    get:
+      operationId: listJobSeekers
+      tags: [jobSeekers]
+      summary: Search public job seeker profiles
+      parameters:
+        - name: profession
+          in: query
+          schema:
+            type: string
+        - name: province
+          in: query
+          schema:
+            type: string
+        - name: district
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Matching job seekers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobSeekersListResponse"
+    post:
+      operationId: createJobSeeker
+      tags: [jobSeekers]
+      summary: Publish a job seeker profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobSeekerInput"
+      responses:
+        "201":
+          description: Profile created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobSeeker"
+        "400":
+          description: Invalid profile
+
+  /job-seekers/{id}:
+    get:
+      operationId: getJobSeeker
+      tags: [jobSeekers]
+      summary: Get a public job seeker profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Profile details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobSeeker"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateJobSeeker
+      tags: [jobSeekers]
+      summary: Update a profile using its PIN or an administrator session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobSeekerUpdate"
+      responses:
+        "200":
+          description: Profile updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobSeeker"
+        "400":
+          description: Invalid request
+        "403":
+          description: Profile PIN required or invalid
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteJobSeeker
+      tags: [jobSeekers]
+      summary: Delete a profile using its PIN or an administrator session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobAuthorizationInput"
+      responses:
+        "204":
+          description: Profile deleted
+        "403":
+          description: Profile PIN required or invalid
+        "404":
+          description: Not found
+
+  /job-seekers/{id}/visibility:
+    patch:
+      operationId: setJobSeekerVisibility
+      tags: [jobSeekers]
+      summary: Hide or restore a job seeker profile (administrator only)
+      security:
+        - adminSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobSeekerVisibilityUpdate"
+      responses:
+        "200":
+          description: Visibility updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobSeeker"
+        "401":
+          description: Administrator session required
+        "404":
+          description: Not found
+
+  /admin/job-seekers:
+    get:
+      operationId: listAdminJobSeekers
+      tags: [admin]
+      summary: List all job seeker profiles, including hidden profiles
+      security:
+        - adminSession: []
+      responses:
+        "200":
+          description: All job seeker profiles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobSeekersListResponse"
+        "401":
+          description: Administrator session required
+
 components:
   schemas:
     HealthStatus:
@@ -509,6 +692,186 @@ components:
         - totalProvinces
         - jobsByProvince
         - recentCount
+
+    JobSeeker:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        profession:
+          type: string
+        provinceId:
+          type: integer
+        provinceName:
+          type: string
+        districtId:
+          type: integer
+        districtName:
+          type: string
+        experienceYears:
+          type: integer
+        skills:
+          type: array
+          items:
+            type: string
+        bio:
+          type: string
+        desiredJobType:
+          type: ["string", "null"]
+        contactMethod:
+          type: string
+          enum: [whatsapp, phone]
+        contact:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        isHidden:
+          type: boolean
+      required:
+        - id
+        - name
+        - profession
+        - provinceId
+        - provinceName
+        - districtId
+        - districtName
+        - experienceYears
+        - skills
+        - bio
+        - desiredJobType
+        - contactMethod
+        - contact
+        - createdAt
+        - isHidden
+
+    JobSeekerInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        profession:
+          type: string
+          minLength: 2
+          maxLength: 120
+        districtId:
+          type: integer
+        experienceYears:
+          type: integer
+          minimum: 0
+          maximum: 60
+        skills:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+        bio:
+          type: string
+          minLength: 20
+          maxLength: 1000
+        desiredJobType:
+          type: ["string", "null"]
+          enum: [دوام كامل, دوام جزئي, عمل عن بعد, عمل حر, null]
+        contactMethod:
+          type: string
+          enum: [whatsapp, phone]
+        contact:
+          type: string
+          minLength: 5
+          maxLength: 50
+        pin:
+          type: string
+          pattern: "^\\d{4}$"
+      required:
+        - name
+        - profession
+        - districtId
+        - experienceYears
+        - skills
+        - bio
+        - desiredJobType
+        - contactMethod
+        - contact
+        - pin
+
+    JobSeekerUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        profession:
+          type: string
+          minLength: 2
+          maxLength: 120
+        districtId:
+          type: integer
+        experienceYears:
+          type: integer
+          minimum: 0
+          maximum: 60
+        skills:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+        bio:
+          type: string
+          minLength: 20
+          maxLength: 1000
+        desiredJobType:
+          type: ["string", "null"]
+          enum: [دوام كامل, دوام جزئي, عمل عن بعد, عمل حر, null]
+        contactMethod:
+          type: string
+          enum: [whatsapp, phone]
+        contact:
+          type: string
+          minLength: 5
+          maxLength: 50
+        pin:
+          type: string
+          pattern: "^\\d{4}$"
+      required:
+        - name
+        - profession
+        - districtId
+        - experienceYears
+        - skills
+        - bio
+        - desiredJobType
+        - contactMethod
+        - contact
+
+    JobSeekerVisibilityUpdate:
+      type: object
+      properties:
+        isHidden:
+          type: boolean
+      required:
+        - isHidden
+
+    JobSeekersListResponse:
+      type: object
+      properties:
+        jobSeekers:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobSeeker"
+        total:
+          type: integer
+      required:
+        - jobSeekers
+        - total
 
   securitySchemes:
     adminSession:
