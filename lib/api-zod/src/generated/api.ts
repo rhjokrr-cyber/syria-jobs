@@ -58,6 +58,7 @@ export const ListJobsResponse = zod.object({
       salary: zod.string().nullish(),
       jobType: zod.string().nullish(),
       createdAt: zod.coerce.date(),
+      isHidden: zod.boolean(),
     }),
   ),
   total: zod.number(),
@@ -66,6 +67,8 @@ export const ListJobsResponse = zod.object({
 /**
  * @summary Create a new job listing
  */
+export const createJobBodyPinRegExp = new RegExp("^\\d{4}$");
+
 export const CreateJobBody = zod.object({
   title: zod.string(),
   description: zod.string(),
@@ -73,6 +76,52 @@ export const CreateJobBody = zod.object({
   districtId: zod.number(),
   salary: zod.string().nullish(),
   jobType: zod.string().nullish(),
+  pin: zod
+    .string()
+    .regex(createJobBodyPinRegExp)
+    .describe("Four-digit management PIN; never returned by the API"),
+});
+
+/**
+ * @summary Sign in to the administrator panel
+ */
+
+export const AdminLoginBody = zod.object({
+  password: zod.string().min(1),
+});
+
+export const AdminLoginResponse = zod.object({
+  authenticated: zod.boolean(),
+});
+
+/**
+ * @summary Check whether the current browser has an administrator session
+ */
+export const GetAdminSessionResponse = zod.object({
+  authenticated: zod.boolean(),
+});
+
+/**
+ * @summary List all jobs, including hidden jobs
+ */
+export const ListAdminJobsResponse = zod.object({
+  jobs: zod.array(
+    zod.object({
+      id: zod.number(),
+      title: zod.string(),
+      description: zod.string(),
+      contact: zod.string(),
+      provinceId: zod.number(),
+      provinceName: zod.string(),
+      districtId: zod.number(),
+      districtName: zod.string(),
+      salary: zod.string().nullish(),
+      jobType: zod.string().nullish(),
+      createdAt: zod.coerce.date(),
+      isHidden: zod.boolean(),
+    }),
+  ),
+  total: zod.number(),
 });
 
 /**
@@ -94,13 +143,90 @@ export const GetJobResponse = zod.object({
   salary: zod.string().nullish(),
   jobType: zod.string().nullish(),
   createdAt: zod.coerce.date(),
+  isHidden: zod.boolean(),
 });
 
 /**
- * @summary Delete a job
+ * @summary Delete a job using its PIN or an administrator session
  */
 export const DeleteJobParams = zod.object({
   id: zod.coerce.number(),
+});
+
+export const deleteJobBodyPinRegExp = new RegExp("^\\d{4}$");
+
+export const DeleteJobBody = zod.object({
+  pin: zod.string().regex(deleteJobBodyPinRegExp).optional(),
+});
+
+/**
+ * @summary Update a job using its PIN or an administrator session
+ */
+export const UpdateJobParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const updateJobBodyTitleMin = 5;
+
+export const updateJobBodyDescriptionMin = 20;
+
+export const updateJobBodyContactMin = 5;
+
+export const updateJobBodyPinRegExp = new RegExp("^\\d{4}$");
+
+export const UpdateJobBody = zod.object({
+  title: zod.string().min(updateJobBodyTitleMin),
+  description: zod.string().min(updateJobBodyDescriptionMin),
+  contact: zod.string().min(updateJobBodyContactMin),
+  districtId: zod.number(),
+  salary: zod.string().nullable(),
+  jobType: zod.string().nullable(),
+  pin: zod
+    .string()
+    .regex(updateJobBodyPinRegExp)
+    .optional()
+    .describe("Required for non-administrator requests"),
+});
+
+export const UpdateJobResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string(),
+  contact: zod.string(),
+  provinceId: zod.number(),
+  provinceName: zod.string(),
+  districtId: zod.number(),
+  districtName: zod.string(),
+  salary: zod.string().nullish(),
+  jobType: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  isHidden: zod.boolean(),
+});
+
+/**
+ * @summary Hide or restore a job (administrator only)
+ */
+export const SetJobVisibilityParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const SetJobVisibilityBody = zod.object({
+  isHidden: zod.boolean(),
+});
+
+export const SetJobVisibilityResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string(),
+  contact: zod.string(),
+  provinceId: zod.number(),
+  provinceName: zod.string(),
+  districtId: zod.number(),
+  districtName: zod.string(),
+  salary: zod.string().nullish(),
+  jobType: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  isHidden: zod.boolean(),
 });
 
 /**
@@ -139,5 +265,6 @@ export const ListRecentJobsResponseItem = zod.object({
   salary: zod.string().nullish(),
   jobType: zod.string().nullish(),
   createdAt: zod.coerce.date(),
+  isHidden: zod.boolean(),
 });
 export const ListRecentJobsResponse = zod.array(ListRecentJobsResponseItem);

@@ -17,10 +17,15 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
-  CreateJobBody,
+  AdminLoginInput,
+  AdminSession,
   HealthStatus,
   Job,
+  JobAuthorizationInput,
+  JobInput,
   JobStats,
+  JobUpdate,
+  JobVisibilityUpdate,
   JobsListResponse,
   ListJobsParams,
   ListRecentJobsParams,
@@ -288,14 +293,14 @@ export const getCreateJobUrl = () => {
 };
 
 export const createJob = async (
-  createJobBody: CreateJobBody,
+  jobInput: JobInput,
   options?: RequestInit,
 ): Promise<Job> => {
   return customFetch<Job>(getCreateJobUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(createJobBody),
+    body: JSON.stringify(jobInput),
   });
 };
 
@@ -306,14 +311,14 @@ export const getCreateJobMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof createJob>>,
     TError,
-    { data: BodyType<CreateJobBody> },
+    { data: BodyType<JobInput> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof createJob>>,
   TError,
-  { data: BodyType<CreateJobBody> },
+  { data: BodyType<JobInput> },
   TContext
 > => {
   const mutationKey = ["createJob"];
@@ -327,7 +332,7 @@ export const getCreateJobMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof createJob>>,
-    { data: BodyType<CreateJobBody> }
+    { data: BodyType<JobInput> }
   > = (props) => {
     const { data } = props ?? {};
 
@@ -340,7 +345,7 @@ export const getCreateJobMutationOptions = <
 export type CreateJobMutationResult = NonNullable<
   Awaited<ReturnType<typeof createJob>>
 >;
-export type CreateJobMutationBody = BodyType<CreateJobBody>;
+export type CreateJobMutationBody = BodyType<JobInput>;
 export type CreateJobMutationError = ErrorType<unknown>;
 
 /**
@@ -353,18 +358,333 @@ export const useCreateJob = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof createJob>>,
     TError,
-    { data: BodyType<CreateJobBody> },
+    { data: BodyType<JobInput> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof createJob>>,
   TError,
-  { data: BodyType<CreateJobBody> },
+  { data: BodyType<JobInput> },
   TContext
 > => {
   return useMutation(getCreateJobMutationOptions(options));
 };
+
+/**
+ * @summary Sign in to the administrator panel
+ */
+export const getAdminLoginUrl = () => {
+  return `/api/admin/login`;
+};
+
+export const adminLogin = async (
+  adminLoginInput: AdminLoginInput,
+  options?: RequestInit,
+): Promise<AdminSession> => {
+  return customFetch<AdminSession>(getAdminLoginUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(adminLoginInput),
+  });
+};
+
+export const getAdminLoginMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminLogin>>,
+    TError,
+    { data: BodyType<AdminLoginInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminLogin>>,
+  TError,
+  { data: BodyType<AdminLoginInput> },
+  TContext
+> => {
+  const mutationKey = ["adminLogin"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminLogin>>,
+    { data: BodyType<AdminLoginInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return adminLogin(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminLoginMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminLogin>>
+>;
+export type AdminLoginMutationBody = BodyType<AdminLoginInput>;
+export type AdminLoginMutationError = ErrorType<void>;
+
+/**
+ * @summary Sign in to the administrator panel
+ */
+export const useAdminLogin = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminLogin>>,
+    TError,
+    { data: BodyType<AdminLoginInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminLogin>>,
+  TError,
+  { data: BodyType<AdminLoginInput> },
+  TContext
+> => {
+  return useMutation(getAdminLoginMutationOptions(options));
+};
+
+/**
+ * @summary Sign out of the administrator panel
+ */
+export const getAdminLogoutUrl = () => {
+  return `/api/admin/logout`;
+};
+
+export const adminLogout = async (options?: RequestInit): Promise<void> => {
+  return customFetch<void>(getAdminLogoutUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getAdminLogoutMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminLogout>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminLogout>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["adminLogout"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminLogout>>,
+    void
+  > = () => {
+    return adminLogout(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminLogoutMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminLogout>>
+>;
+
+export type AdminLogoutMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Sign out of the administrator panel
+ */
+export const useAdminLogout = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminLogout>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminLogout>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getAdminLogoutMutationOptions(options));
+};
+
+/**
+ * @summary Check whether the current browser has an administrator session
+ */
+export const getGetAdminSessionUrl = () => {
+  return `/api/admin/session`;
+};
+
+export const getAdminSession = async (
+  options?: RequestInit,
+): Promise<AdminSession> => {
+  return customFetch<AdminSession>(getGetAdminSessionUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAdminSessionQueryKey = () => {
+  return [`/api/admin/session`] as const;
+};
+
+export const getGetAdminSessionQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminSession>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminSession>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAdminSessionQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminSession>>> = ({
+    signal,
+  }) => getAdminSession({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminSession>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminSessionQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminSession>>
+>;
+export type GetAdminSessionQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Check whether the current browser has an administrator session
+ */
+
+export function useGetAdminSession<
+  TData = Awaited<ReturnType<typeof getAdminSession>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminSession>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminSessionQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List all jobs, including hidden jobs
+ */
+export const getListAdminJobsUrl = () => {
+  return `/api/admin/jobs`;
+};
+
+export const listAdminJobs = async (
+  options?: RequestInit,
+): Promise<JobsListResponse> => {
+  return customFetch<JobsListResponse>(getListAdminJobsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAdminJobsQueryKey = () => {
+  return [`/api/admin/jobs`] as const;
+};
+
+export const getListAdminJobsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAdminJobs>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminJobs>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListAdminJobsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminJobs>>> = ({
+    signal,
+  }) => listAdminJobs({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminJobs>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAdminJobsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAdminJobs>>
+>;
+export type ListAdminJobsQueryError = ErrorType<void>;
+
+/**
+ * @summary List all jobs, including hidden jobs
+ */
+
+export function useListAdminJobs<
+  TData = Awaited<ReturnType<typeof listAdminJobs>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminJobs>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminJobsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Get a single job
@@ -442,7 +762,7 @@ export function useGetJob<
 }
 
 /**
- * @summary Delete a job
+ * @summary Delete a job using its PIN or an administrator session
  */
 export const getDeleteJobUrl = (id: number) => {
   return `/api/jobs/${id}`;
@@ -450,29 +770,32 @@ export const getDeleteJobUrl = (id: number) => {
 
 export const deleteJob = async (
   id: number,
+  jobAuthorizationInput: JobAuthorizationInput,
   options?: RequestInit,
 ): Promise<void> => {
   return customFetch<void>(getDeleteJobUrl(id), {
     ...options,
     method: "DELETE",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(jobAuthorizationInput),
   });
 };
 
 export const getDeleteJobMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof deleteJob>>,
     TError,
-    { id: number },
+    { id: number; data: BodyType<JobAuthorizationInput> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof deleteJob>>,
   TError,
-  { id: number },
+  { id: number; data: BodyType<JobAuthorizationInput> },
   TContext
 > => {
   const mutationKey = ["deleteJob"];
@@ -486,11 +809,11 @@ export const getDeleteJobMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof deleteJob>>,
-    { id: number }
+    { id: number; data: BodyType<JobAuthorizationInput> }
   > = (props) => {
-    const { id } = props ?? {};
+    const { id, data } = props ?? {};
 
-    return deleteJob(id, requestOptions);
+    return deleteJob(id, data, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -499,30 +822,204 @@ export const getDeleteJobMutationOptions = <
 export type DeleteJobMutationResult = NonNullable<
   Awaited<ReturnType<typeof deleteJob>>
 >;
-
-export type DeleteJobMutationError = ErrorType<unknown>;
+export type DeleteJobMutationBody = BodyType<JobAuthorizationInput>;
+export type DeleteJobMutationError = ErrorType<void>;
 
 /**
- * @summary Delete a job
+ * @summary Delete a job using its PIN or an administrator session
  */
 export const useDeleteJob = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof deleteJob>>,
     TError,
-    { id: number },
+    { id: number; data: BodyType<JobAuthorizationInput> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof deleteJob>>,
   TError,
-  { id: number },
+  { id: number; data: BodyType<JobAuthorizationInput> },
   TContext
 > => {
   return useMutation(getDeleteJobMutationOptions(options));
+};
+
+/**
+ * @summary Update a job using its PIN or an administrator session
+ */
+export const getUpdateJobUrl = (id: number) => {
+  return `/api/jobs/${id}`;
+};
+
+export const updateJob = async (
+  id: number,
+  jobUpdate: JobUpdate,
+  options?: RequestInit,
+): Promise<Job> => {
+  return customFetch<Job>(getUpdateJobUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(jobUpdate),
+  });
+};
+
+export const getUpdateJobMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateJob>>,
+    TError,
+    { id: number; data: BodyType<JobUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateJob>>,
+  TError,
+  { id: number; data: BodyType<JobUpdate> },
+  TContext
+> => {
+  const mutationKey = ["updateJob"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateJob>>,
+    { id: number; data: BodyType<JobUpdate> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateJob(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateJobMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateJob>>
+>;
+export type UpdateJobMutationBody = BodyType<JobUpdate>;
+export type UpdateJobMutationError = ErrorType<void>;
+
+/**
+ * @summary Update a job using its PIN or an administrator session
+ */
+export const useUpdateJob = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateJob>>,
+    TError,
+    { id: number; data: BodyType<JobUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateJob>>,
+  TError,
+  { id: number; data: BodyType<JobUpdate> },
+  TContext
+> => {
+  return useMutation(getUpdateJobMutationOptions(options));
+};
+
+/**
+ * @summary Hide or restore a job (administrator only)
+ */
+export const getSetJobVisibilityUrl = (id: number) => {
+  return `/api/jobs/${id}/visibility`;
+};
+
+export const setJobVisibility = async (
+  id: number,
+  jobVisibilityUpdate: JobVisibilityUpdate,
+  options?: RequestInit,
+): Promise<Job> => {
+  return customFetch<Job>(getSetJobVisibilityUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(jobVisibilityUpdate),
+  });
+};
+
+export const getSetJobVisibilityMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setJobVisibility>>,
+    TError,
+    { id: number; data: BodyType<JobVisibilityUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setJobVisibility>>,
+  TError,
+  { id: number; data: BodyType<JobVisibilityUpdate> },
+  TContext
+> => {
+  const mutationKey = ["setJobVisibility"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setJobVisibility>>,
+    { id: number; data: BodyType<JobVisibilityUpdate> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return setJobVisibility(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetJobVisibilityMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setJobVisibility>>
+>;
+export type SetJobVisibilityMutationBody = BodyType<JobVisibilityUpdate>;
+export type SetJobVisibilityMutationError = ErrorType<void>;
+
+/**
+ * @summary Hide or restore a job (administrator only)
+ */
+export const useSetJobVisibility = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setJobVisibility>>,
+    TError,
+    { id: number; data: BodyType<JobVisibilityUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setJobVisibility>>,
+  TError,
+  { id: number; data: BodyType<JobVisibilityUpdate> },
+  TContext
+> => {
+  return useMutation(getSetJobVisibilityMutationOptions(options));
 };
 
 /**

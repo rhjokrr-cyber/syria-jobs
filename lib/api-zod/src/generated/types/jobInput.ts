@@ -6,11 +6,16 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface CreateJobBody {
+export interface JobInput {
   title: string;
   description: string;
   contact: string;
   districtId: number;
   salary?: string | null;
   jobType?: string | null;
+  /**
+   * Four-digit management PIN; never returned by the API
+   * @pattern ^\d{4}$
+   */
+  pin: string;
 }

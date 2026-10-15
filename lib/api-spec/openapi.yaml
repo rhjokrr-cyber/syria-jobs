@@ -14,6 +14,8 @@ tags:
     description: Job listings
   - name: provinces
     description: Provinces and districts
+  - name: admin
+    description: Administrator session and moderation
 paths:
   /healthz:
     get:
@@ -87,7 +89,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateJobBody"
+              $ref: "#/components/schemas/JobInput"
       responses:
         "201":
           description: Job created
@@ -95,6 +97,70 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Job"
+
+  /admin/login:
+    post:
+      operationId: adminLogin
+      tags: [admin]
+      summary: Sign in to the administrator panel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLoginInput"
+      responses:
+        "200":
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSession"
+        "401":
+          description: Incorrect password
+        "429":
+          description: Too many failed sign-in attempts
+        "503":
+          description: Administrator password is not configured
+
+  /admin/logout:
+    post:
+      operationId: adminLogout
+      tags: [admin]
+      summary: Sign out of the administrator panel
+      responses:
+        "204":
+          description: Signed out
+
+  /admin/session:
+    get:
+      operationId: getAdminSession
+      tags: [admin]
+      summary: Check whether the current browser has an administrator session
+      responses:
+        "200":
+          description: Session status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSession"
+
+  /admin/jobs:
+    get:
+      operationId: listAdminJobs
+      tags: [admin]
+      summary: List all jobs, including hidden jobs
+      security:
+        - adminSession: []
+      responses:
+        "200":
+          description: All job listings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobsListResponse"
+        "401":
+          description: Administrator session required
 
   /jobs/{id}:
     get:
@@ -119,16 +185,84 @@ paths:
     delete:
       operationId: deleteJob
       tags: [jobs]
-      summary: Delete a job
+      summary: Delete a job using its PIN or an administrator session
       parameters:
         - name: id
           in: path
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobAuthorizationInput"
       responses:
         "204":
           description: Deleted
+        "403":
+          description: Job PIN required or invalid
+        "404":
+          description: Job not found
+    patch:
+      operationId: updateJob
+      tags: [jobs]
+      summary: Update a job using its PIN or an administrator session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobUpdate"
+      responses:
+        "200":
+          description: Job updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "400":
+          description: Invalid request
+        "403":
+          description: Job PIN required or invalid
+        "404":
+          description: Job not found
+
+  /jobs/{id}/visibility:
+    patch:
+      operationId: setJobVisibility
+      tags: [jobs]
+      summary: Hide or restore a job (administrator only)
+      security:
+        - adminSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobVisibilityUpdate"
+      responses:
+        "200":
+          description: Visibility updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "401":
+          description: Administrator session required
 
   /jobs/stats:
     get:
@@ -232,6 +366,8 @@ components:
         createdAt:
           type: string
           format: date-time
+        isHidden:
+          type: boolean
       required:
         - id
         - title
@@ -242,8 +378,9 @@ components:
         - districtId
         - districtName
         - createdAt
+        - isHidden
 
-    CreateJobBody:
+    JobInput:
       type: object
       properties:
         title:
@@ -260,11 +397,78 @@ components:
         jobType:
           type: string
           nullable: true
+        pin:
+          type: string
+          pattern: "^\\d{4}$"
+          description: Four-digit management PIN; never returned by the API
       required:
         - title
         - description
         - contact
         - districtId
+        - pin
+
+    JobUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 5
+        description:
+          type: string
+          minLength: 20
+        contact:
+          type: string
+          minLength: 5
+        districtId:
+          type: integer
+        salary:
+          type: ["string", "null"]
+        jobType:
+          type: ["string", "null"]
+        pin:
+          type: string
+          pattern: "^\\d{4}$"
+          description: Required for non-administrator requests
+      required:
+        - title
+        - description
+        - contact
+        - districtId
+        - salary
+        - jobType
+
+    JobAuthorizationInput:
+      type: object
+      properties:
+        pin:
+          type: string
+          pattern: "^\\d{4}$"
+
+    JobVisibilityUpdate:
+      type: object
+      properties:
+        isHidden:
+          type: boolean
+      required:
+        - isHidden
+
+    AdminLoginInput:
+      type: object
+      properties:
+        password:
+          type: string
+          minLength: 1
+      required:
+        - password
+
+    AdminSession:
+      type: object
+      properties:
+        authenticated:
+          type: boolean
+      required:
+        - authenticated
 
     JobsListResponse:
       type: object
@@ -305,3 +509,9 @@ components:
         - totalProvinces
         - jobsByProvince
         - recentCount
+
+  securitySchemes:
+    adminSession:
+      type: apiKey
+      in: cookie
+      name: admin_session

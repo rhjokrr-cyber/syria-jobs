@@ -1,0 +1,269 @@
+import { useMemo, useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  getGetAdminSessionQueryKey,
+  getGetJobQueryKey,
+  getGetJobStatsQueryKey,
+  getListAdminJobsQueryKey,
+  getListJobsQueryKey,
+  getListRecentJobsQueryKey,
+  useAdminLogin,
+  useAdminLogout,
+  useDeleteJob,
+  useGetAdminSession,
+  useListAdminJobs,
+  useListProvinces,
+  useSetJobVisibility,
+  useUpdateJob,
+} from "@workspace/api-client-react";
+import type { Job, JobUpdate } from "@workspace/api-client-react";
+import { Layout } from "@/components/layout";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Archive, Check, Eye, EyeOff, KeyRound, LogOut, Pencil, Search, ShieldCheck, Trash2, X } from "lucide-react";
+
+const fieldClass = "w-full rounded-xl border border-input bg-card px-4 py-3 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15";
+const labelClass = "mb-2 block text-sm font-bold";
+
+export default function Admin() {
+  const queryClient = useQueryClient();
+  const sessionQuery = useGetAdminSession({ query: { queryKey: getGetAdminSessionQueryKey(), retry: false } });
+  const authenticated = sessionQuery.data?.authenticated === true;
+  const jobsQuery = useListAdminJobs({ query: { queryKey: getListAdminJobsQueryKey(), enabled: authenticated } });
+  const provincesQuery = useListProvinces();
+  const login = useAdminLogin();
+  const logout = useAdminLogout();
+  const deleteJob = useDeleteJob();
+  const updateJob = useUpdateJob();
+  const setVisibility = useSetJobVisibility();
+  const [password, setPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<"all" | "visible" | "hidden">("all");
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [actionError, setActionError] = useState("");
+  const [draft, setDraft] = useState({ title: "", description: "", contact: "", provinceId: "", districtId: "", salary: "", jobType: "" });
+
+  const jobs = jobsQuery.data?.jobs ?? [];
+  const filteredJobs = useMemo(() => jobs.filter((job) => {
+    const matchesSearch = `${job.title} ${job.provinceName} ${job.districtName} ${job.contact}`.toLocaleLowerCase("ar").includes(search.trim().toLocaleLowerCase("ar"));
+    const matchesVisibility = filter === "all" || (filter === "hidden" ? job.isHidden : !job.isHidden);
+    return matchesSearch && matchesVisibility;
+  }), [jobs, search, filter]);
+
+  const refreshListingQueries = async (id?: number) => Promise.all([
+    queryClient.invalidateQueries({ queryKey: getListAdminJobsQueryKey() }),
+    queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() }),
+    queryClient.invalidateQueries({ queryKey: getListRecentJobsQueryKey() }),
+    queryClient.invalidateQueries({ queryKey: getGetJobStatsQueryKey() }),
+    ...(id ? [queryClient.invalidateQueries({ queryKey: getGetJobQueryKey(id) })] : []),
+  ]);
+
+  const submitLogin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLoginError("");
+    if (!password.trim()) {
+      setLoginError("أدخل كلمة مرور لوحة الإدارة.");
+      return;
+    }
+    try {
+      await login.mutateAsync({ data: { password } });
+      setPassword("");
+      await queryClient.invalidateQueries({ queryKey: getGetAdminSessionQueryKey() });
+    } catch {
+      setLoginError("تعذّر تسجيل الدخول. تحقق من كلمة المرور وحاول مجدداً.");
+    }
+  };
+
+  const signOut = async () => {
+    try {
+      await logout.mutateAsync();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getGetAdminSessionQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListAdminJobsQueryKey() }),
+      ]);
+    } catch {
+      setActionError("تعذّر تسجيل الخروج. أعد المحاولة.");
+    }
+  };
+
+  const startEdit = (job: Job) => {
+    setDraft({
+      title: job.title,
+      description: job.description,
+      contact: job.contact,
+      provinceId: String(job.provinceId),
+      districtId: String(job.districtId),
+      salary: job.salary ?? "",
+      jobType: job.jobType ?? "",
+    });
+    setActionError("");
+    setEditingId(job.id);
+  };
+
+  const saveEdit = async (event: FormEvent<HTMLFormElement>, job: Job) => {
+    event.preventDefault();
+    if (draft.title.trim().length < 5 || draft.description.trim().length < 20 || draft.contact.trim().length < 5 || !draft.districtId) {
+      setActionError("تحقق من العنوان والوصف ووسيلة التواصل وموقع الوظيفة.");
+      return;
+    }
+    const data: JobUpdate = {
+      title: draft.title.trim(),
+      description: draft.description.trim(),
+      contact: draft.contact.trim(),
+      districtId: Number(draft.districtId),
+      salary: draft.salary.trim() || null,
+      jobType: draft.jobType || null,
+    };
+    try {
+      await updateJob.mutateAsync({ id: job.id, data });
+      await refreshListingQueries(job.id);
+      setEditingId(null);
+      setActionError("");
+    } catch {
+      setActionError("لم يتم حفظ التعديلات. حاول مجدداً.");
+    }
+  };
+
+  const removeJob = async (id: number) => {
+    try {
+      await deleteJob.mutateAsync({ id, data: {} });
+      await refreshListingQueries(id);
+      setDeletingId(null);
+    } catch {
+      setActionError("تعذّر حذف الإعلان.");
+    }
+  };
+
+  const toggleVisibility = async (job: Job) => {
+    try {
+      await setVisibility.mutateAsync({ id: job.id, data: { isHidden: !job.isHidden } });
+      await refreshListingQueries(job.id);
+    } catch {
+      setActionError("تعذّر تحديث حالة ظهور الإعلان.");
+    }
+  };
+
+  if (sessionQuery.isLoading) {
+    return <Layout><div dir="rtl" className="mx-auto max-w-6xl space-y-5 px-4 py-12"><Skeleton className="h-10 w-1/3" /><Skeleton className="h-64 w-full rounded-2xl" /><Skeleton className="h-40 w-full rounded-2xl" /></div></Layout>;
+  }
+
+  if (!authenticated) {
+    return (
+      <Layout>
+        <main dir="rtl" className="relative flex min-h-[76dvh] items-center justify-center overflow-hidden bg-[linear-gradient(150deg,hsl(var(--background)),hsl(var(--secondary)/.62))] px-4 py-12">
+          <div className="absolute -right-20 top-10 h-72 w-72 rounded-full border border-primary/10" />
+          <div className="absolute -right-8 top-22 h-48 w-48 rounded-full border border-primary/10" />
+          <section className="relative w-full max-w-md rounded-[1.75rem] border border-border bg-card p-7 shadow-[0_28px_75px_-45px_hsl(var(--foreground)/.35)] md:p-9">
+            <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground"><ShieldCheck size={26} /></div>
+            <p className="text-xs font-bold tracking-[.18em] text-primary">وظائف سوريا · الإدارة</p>
+            <h1 className="mt-3 text-2xl font-bold">مساحة الإدارة</h1>
+            <p className="mt-2 text-sm leading-7 text-muted-foreground">سجّل الدخول للوصول إلى الإعلانات وإدارة ظهورها. الجلسة محمية وتُدار بأمان من الخادم.</p>
+            {sessionQuery.isError && <div className="mt-5 rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive"><p>تعذّر التحقق من جلسة الإدارة.</p><button type="button" onClick={() => sessionQuery.refetch()} className="mt-1 font-bold underline underline-offset-4">أعد المحاولة</button></div>}
+            <form onSubmit={submitLogin} className="mt-7 space-y-4">
+              <div>
+                <label htmlFor="admin-password" className={labelClass}>كلمة المرور</label>
+                <div className="relative">
+                  <KeyRound size={17} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <input id="admin-password" data-testid="input-admin-password" className={`${fieldClass} pr-11`} type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
+                </div>
+              </div>
+              {loginError && <p role="alert" data-testid="status-admin-login-error" className="rounded-xl bg-destructive/5 p-3 text-sm font-semibold text-destructive">{loginError}</p>}
+              <Button type="submit" data-testid="button-admin-login" disabled={login.isPending} className="h-12 w-full rounded-xl text-base font-bold">{login.isPending ? "جارٍ التحقق…" : "دخول آمن"}</Button>
+            </form>
+            <p className="mt-5 flex items-center justify-center gap-2 text-xs text-muted-foreground"><KeyRound size={13} /> لا تُحفظ كلمة المرور على هذا الجهاز.</p>
+          </section>
+        </main>
+      </Layout>
+    );
+  }
+
+  return (
+    <Layout>
+      <main dir="rtl" className="min-h-full bg-[linear-gradient(160deg,hsl(var(--background)),hsl(var(--secondary)/.35))] px-4 py-8 md:py-12">
+        <div className="mx-auto max-w-6xl">
+          <header className="mb-8 flex flex-col justify-between gap-5 border-b border-border pb-6 sm:flex-row sm:items-end">
+            <div>
+              <p className="text-xs font-bold tracking-[.18em] text-primary">لوحة التحكم</p>
+              <h1 className="mt-2 text-3xl font-bold">إدارة الإعلانات</h1>
+              <p className="mt-2 text-sm text-muted-foreground">مراجعة وتحديث ظهور فرص العمل المنشورة على المنصة.</p>
+            </div>
+            <Button variant="outline" className="rounded-xl" onClick={signOut} disabled={logout.isPending} data-testid="button-admin-logout"><LogOut size={16} className="ml-2" />{logout.isPending ? "جارٍ الخروج…" : "تسجيل الخروج"}</Button>
+          </header>
+
+          <section className="mb-6 grid gap-4 sm:grid-cols-[1fr_auto]">
+            <div className="flex items-center gap-4 rounded-2xl border border-border bg-card p-5">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary"><Archive size={22} /></div>
+              <div><p className="text-sm text-muted-foreground">إجمالي الإعلانات</p><p className="mt-1 text-2xl font-bold tabular-nums" data-testid="text-admin-job-count">{jobsQuery.data?.total ?? jobs.length}</p></div>
+            </div>
+            <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-5 py-4 text-sm text-muted-foreground"><Eye size={17} className="text-primary" /><span>{jobs.filter((job) => !job.isHidden).length} ظاهر</span><span className="h-4 w-px bg-border" /><EyeOff size={17} /><span>{jobs.filter((job) => job.isHidden).length} مخفي</span></div>
+          </section>
+
+          <section className="overflow-hidden rounded-[1.5rem] border border-border bg-card">
+            <div className="flex flex-col gap-4 border-b border-border p-4 md:flex-row md:items-center md:justify-between md:px-6">
+              <div>
+                <h2 className="font-bold">جميع الإعلانات</h2>
+                <p className="mt-1 text-xs text-muted-foreground">تشمل النتائج الإعلانات المخفية.</p>
+              </div>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <div className="relative min-w-56">
+                  <Search size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <input aria-label="البحث في الإعلانات" data-testid="input-admin-search" className={`${fieldClass} py-2.5 pr-9 text-sm`} placeholder="ابحث بالعنوان أو الموقع…" value={search} onChange={(event) => setSearch(event.target.value)} />
+                </div>
+                <select aria-label="تصفية حالة الإعلان" data-testid="select-admin-visibility-filter" className={`${fieldClass} py-2.5 text-sm sm:w-40`} value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}><option value="all">كل الإعلانات</option><option value="visible">الظاهرة فقط</option><option value="hidden">المخفية فقط</option></select>
+              </div>
+            </div>
+            {actionError && <div role="alert" data-testid="status-admin-action-error" className="mx-4 mt-4 flex items-center justify-between rounded-xl bg-destructive/5 px-4 py-3 text-sm font-semibold text-destructive md:mx-6"><span>{actionError}</span><button type="button" onClick={() => setActionError("")} aria-label="إغلاق رسالة الخطأ"><X size={16} /></button></div>}
+            {jobsQuery.isLoading ? (
+              <div className="space-y-3 p-5">{[1, 2, 3].map((item) => <Skeleton key={item} className="h-24 w-full rounded-xl" />)}</div>
+            ) : jobsQuery.isError ? (
+              <div className="p-10 text-center"><p className="font-bold">تعذّر تحميل الإعلانات</p><p className="mt-2 text-sm text-muted-foreground">تحقق من اتصالك، ثم أعد تحميل القائمة.</p><Button className="mt-4 rounded-xl" variant="outline" onClick={() => jobsQuery.refetch()} data-testid="button-retry-admin-jobs">إعادة المحاولة</Button></div>
+            ) : filteredJobs.length === 0 ? (
+              <div className="p-12 text-center"><div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-secondary text-primary"><Search size={20} /></div><h3 className="mt-4 font-bold">{jobs.length ? "لا توجد نتائج مطابقة" : "لا توجد إعلانات بعد"}</h3><p className="mt-2 text-sm text-muted-foreground">{jobs.length ? "جرّب تغيير كلمات البحث أو حالة الظهور." : "ستظهر الإعلانات الجديدة هنا عند نشرها."}</p>{search && <Button variant="ghost" className="mt-2" onClick={() => setSearch("")}>مسح البحث</Button>}</div>
+            ) : (
+              <div className="divide-y divide-border">
+                {filteredJobs.map((job) => (
+                  <article key={job.id} data-testid={`row-admin-job-${job.id}`} className={`p-4 transition-colors md:px-6 ${job.isHidden ? "bg-muted/30" : ""}`}>
+                    {editingId === job.id ? (
+                      <form onSubmit={(event) => saveEdit(event, job)} className="space-y-4 rounded-2xl border border-primary/20 bg-primary/[.025] p-4">
+                        <div className="flex items-center justify-between"><div><p className="text-xs font-bold text-primary">تعديل الإعلان · #{job.id}</p><h3 className="mt-1 font-bold">{job.title}</h3></div><Button type="button" size="icon" variant="ghost" onClick={() => setEditingId(null)} aria-label="إلغاء التعديل"><X size={18} /></Button></div>
+                        <div><label className={labelClass} htmlFor={`admin-title-${job.id}`}>العنوان</label><input id={`admin-title-${job.id}`} data-testid={`input-admin-title-${job.id}`} className={fieldClass} value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} required minLength={5} /></div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div><label className={labelClass} htmlFor={`admin-province-${job.id}`}>المحافظة</label><select id={`admin-province-${job.id}`} className={fieldClass} value={draft.provinceId} onChange={(event) => setDraft({ ...draft, provinceId: event.target.value, districtId: "" })}><option value="">اختر المحافظة</option>{provincesQuery.data?.map((province) => <option key={province.id} value={province.id}>{province.name}</option>)}</select></div>
+                          <div><label className={labelClass} htmlFor={`admin-district-${job.id}`}>المنطقة</label><select id={`admin-district-${job.id}`} className={fieldClass} value={draft.districtId} onChange={(event) => setDraft({ ...draft, districtId: event.target.value })} required><option value="">اختر المنطقة</option>{provincesQuery.data?.find((province) => province.id === Number(draft.provinceId))?.districts.map((district) => <option key={district.id} value={district.id}>{district.name}</option>)}</select></div>
+                        </div>
+                        <div><label className={labelClass} htmlFor={`admin-description-${job.id}`}>الوصف</label><textarea id={`admin-description-${job.id}`} className={`${fieldClass} min-h-28 leading-7`} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} required minLength={20} /></div>
+                        <div className="grid gap-3 sm:grid-cols-3">
+                          <div><label className={labelClass} htmlFor={`admin-contact-${job.id}`}>التواصل</label><input id={`admin-contact-${job.id}`} className={fieldClass} value={draft.contact} onChange={(event) => setDraft({ ...draft, contact: event.target.value })} required minLength={5} /></div>
+                          <div><label className={labelClass} htmlFor={`admin-type-${job.id}`}>نوع الدوام</label><select id={`admin-type-${job.id}`} className={fieldClass} value={draft.jobType} onChange={(event) => setDraft({ ...draft, jobType: event.target.value })}><option value="">غير محدد</option><option value="دوام كامل">دوام كامل</option><option value="دوام جزئي">دوام جزئي</option><option value="عمل عن بعد">عمل عن بعد</option><option value="عمل حر">عمل حر</option><option value="تدريب">تدريب</option></select></div>
+                          <div><label className={labelClass} htmlFor={`admin-salary-${job.id}`}>الراتب</label><input id={`admin-salary-${job.id}`} className={fieldClass} value={draft.salary} onChange={(event) => setDraft({ ...draft, salary: event.target.value })} /></div>
+                        </div>
+                        <div className="flex justify-end gap-2"><Button type="button" variant="outline" className="rounded-xl" onClick={() => setEditingId(null)}>إلغاء</Button><Button type="submit" className="rounded-xl" disabled={updateJob.isPending} data-testid={`button-admin-save-${job.id}`}>{updateJob.isPending ? "جارٍ الحفظ…" : <><Check size={15} className="ml-2" />حفظ التعديلات</>}</Button></div>
+                      </form>
+                    ) : (
+                      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold leading-6">{job.title}</h3><Badge variant="outline" className={job.isHidden ? "border-amber-500/30 bg-amber-500/5 text-amber-800" : "border-primary/20 bg-primary/5 text-primary"}>{job.isHidden ? "مخفي" : "ظاهر"}</Badge>{job.jobType && <Badge variant="secondary" className="font-medium">{job.jobType}</Badge>}</div>
+                          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span>{job.provinceName}، {job.districtName}</span><span>رقم الإعلان {job.id}</span><span>{new Intl.DateTimeFormat("ar-SY", { dateStyle: "medium" }).format(new Date(job.createdAt))}</span></div>
+                          <p className="mt-2 line-clamp-1 text-sm text-muted-foreground">{job.description}</p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <Button variant="outline" size="sm" className="rounded-lg" onClick={() => startEdit(job)} data-testid={`button-admin-edit-${job.id}`}><Pencil size={14} className="ml-1.5" />تعديل</Button>
+                          <Button variant="outline" size="sm" className="rounded-lg" onClick={() => toggleVisibility(job)} disabled={setVisibility.isPending} data-testid={`button-admin-visibility-${job.id}`}>{job.isHidden ? <><Eye size={14} className="ml-1.5" />استعادة</> : <><EyeOff size={14} className="ml-1.5" />إخفاء</>}</Button>
+                          {deletingId === job.id ? <><Button variant="outline" size="sm" className="rounded-lg" onClick={() => setDeletingId(null)}>إلغاء</Button><Button variant="destructive" size="sm" className="rounded-lg" disabled={deleteJob.isPending} onClick={() => removeJob(job.id)} data-testid={`button-admin-confirm-delete-${job.id}`}>{deleteJob.isPending ? "جارٍ الحذف…" : "تأكيد الحذف"}</Button></> : <Button variant="ghost" size="sm" className="rounded-lg text-destructive hover:bg-destructive/5 hover:text-destructive" onClick={() => setDeletingId(job.id)} data-testid={`button-admin-delete-${job.id}`}><Trash2 size={14} className="ml-1.5" />حذف</Button>}
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+          <p className="mt-5 flex items-center justify-center gap-2 text-xs text-muted-foreground"><ShieldCheck size={14} /> لوحة الإدارة متاحة بجلسة آمنة من الخادم فقط.</p>
+        </div>
+      </main>
+    </Layout>
+  );
+}

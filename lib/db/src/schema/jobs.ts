@@ -1,4 +1,4 @@
-import { pgTable, text, serial, timestamp, integer } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { districtsTable } from "./provinces";
@@ -11,6 +11,8 @@ export const jobsTable = pgTable("jobs", {
   districtId: integer("district_id").notNull().references(() => districtsTable.id),
   salary: text("salary"),
   jobType: text("job_type"),
+  pinHash: text("pin_hash"),
+  isHidden: boolean("is_hidden").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

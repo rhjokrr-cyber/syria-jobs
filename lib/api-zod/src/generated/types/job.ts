@@ -18,4 +18,5 @@ export interface Job {
   salary?: string | null;
   jobType?: string | null;
   createdAt: Date;
+  isHidden: boolean;
 }

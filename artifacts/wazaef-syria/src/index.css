@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap');
 @import "tailwindcss";
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";
@@ -78,54 +79,54 @@
   --elevate-1: rgba(0,0,0, .03);
   --elevate-2: rgba(0,0,0, .08);
 
-  --background: 40 33% 98%;
-  --foreground: 20 20% 15%;
-  --border: 40 20% 85%;
+  --background: 42 35% 97%;
+  --foreground: 192 25% 17%;
+  --border: 38 20% 85%;
   
-  --card: 40 40% 100%;
-  --card-foreground: 20 20% 15%;
-  --card-border: 40 20% 88%;
+  --card: 42 40% 99%;
+  --card-foreground: 192 25% 17%;
+  --card-border: 38 22% 88%;
 
-  --popover: 40 40% 100%;
-  --popover-foreground: 20 20% 15%;
-  --popover-border: 40 20% 88%;
+  --popover: 42 40% 99%;
+  --popover-foreground: 192 25% 17%;
+  --popover-border: 38 22% 88%;
 
-  --primary: 84 37% 35%;
-  --primary-foreground: 40 33% 98%;
+  --primary: 174 38% 27%;
+  --primary-foreground: 42 35% 97%;
 
-  --secondary: 40 20% 90%;
-  --secondary-foreground: 20 20% 15%;
+  --secondary: 38 35% 90%;
+  --secondary-foreground: 192 25% 17%;
 
-  --muted: 40 20% 92%;
-  --muted-foreground: 30 15% 40%;
+  --muted: 40 24% 92%;
+  --muted-foreground: 192 12% 43%;
 
-  --accent: 40 20% 90%;
-  --accent-foreground: 20 20% 15%;
+  --accent: 8 52% 94%;
+  --accent-foreground: 8 48% 35%;
 
   --destructive: 0 70% 45%;
   --destructive-foreground: 40 33% 98%;
 
-  --input: 40 20% 85%;
-  --ring: 84 37% 35%;
+  --input: 38 20% 82%;
+  --ring: 174 38% 27%;
 
-  --chart-1: 84 37% 35%;
-  --chart-2: 30 50% 50%;
-  --chart-3: 190 40% 40%;
-  --chart-4: 10 50% 50%;
-  --chart-5: 50 50% 50%;
+  --chart-1: 174 38% 27%;
+  --chart-2: 8 52% 48%;
+  --chart-3: 42 62% 48%;
+  --chart-4: 194 32% 43%;
+  --chart-5: 276 22% 48%;
 
-  --sidebar: 40 33% 96%;
-  --sidebar-foreground: 20 20% 15%;
-  --sidebar-border: 40 20% 85%;
-  --sidebar-primary: 84 37% 35%;
-  --sidebar-primary-foreground: 40 33% 98%;
-  --sidebar-accent: 40 20% 90%;
-  --sidebar-accent-foreground: 20 20% 15%;
-  --sidebar-ring: 84 37% 35%;
+  --sidebar: 42 30% 95%;
+  --sidebar-foreground: 192 25% 17%;
+  --sidebar-border: 38 20% 85%;
+  --sidebar-primary: 174 38% 27%;
+  --sidebar-primary-foreground: 42 35% 97%;
+  --sidebar-accent: 38 35% 90%;
+  --sidebar-accent-foreground: 192 25% 17%;
+  --sidebar-ring: 174 38% 27%;
 
-  --app-font-sans: 'Cairo', sans-serif;
-  --app-font-serif: Georgia, serif;
-  --app-font-mono: Menlo, monospace;
+  --app-font-sans: 'IBM Plex Sans Arabic', sans-serif;
+  --app-font-serif: 'Playfair Display', serif;
+  --app-font-mono: 'IBM Plex Sans Arabic', monospace;
   --radius: .75rem;
   
   --shadow-2xs: 0px 2px 0px 0px rgba(0,0,0,0.02);

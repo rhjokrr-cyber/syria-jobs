@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { Briefcase, PlusCircle, Search } from "lucide-react";
+import { Briefcase, PlusCircle, ShieldCheck } from "lucide-react";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -12,13 +12,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </div>
             <span className="font-bold text-xl tracking-tight text-primary">وظائف سوريا</span>
           </Link>
-          <nav className="flex items-center gap-6">
+          <nav className="flex items-center gap-4 sm:gap-6">
             <Link href="/jobs" className="text-muted-foreground hover:text-foreground font-medium transition-colors">
               تصفح الوظائف
             </Link>
             <Link href="/post-job" className="hidden sm:flex items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 px-4 py-2 rounded-lg font-medium transition-all hover-elevate">
               <PlusCircle size={18} />
               <span>أضف وظيفة</span>
+            </Link>
+            <Link href="/admin" className="hidden items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-primary sm:flex" aria-label="لوحة الإدارة">
+              <ShieldCheck size={15} />
+              الإدارة
             </Link>
           </nav>
         </div>
@@ -35,6 +39,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <p className="text-sm text-muted-foreground">
             منصة مبنية لتسهيل التوظيف في المحافظات السورية. جميع الحقوق محفوظة &copy; {new Date().getFullYear()}
           </p>
+          <Link href="/admin" className="text-sm font-semibold text-muted-foreground hover:text-primary">الإدارة</Link>
         </div>
       </footer>
       

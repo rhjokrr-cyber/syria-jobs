@@ -33,15 +33,58 @@ export interface Job {
   salary?: string | null;
   jobType?: string | null;
   createdAt: string;
+  isHidden: boolean;
 }
 
-export interface CreateJobBody {
+export interface JobInput {
   title: string;
   description: string;
   contact: string;
   districtId: number;
   salary?: string | null;
   jobType?: string | null;
+  /**
+   * Four-digit management PIN; never returned by the API
+   * @pattern ^\d{4}$
+   */
+  pin: string;
+}
+
+export interface JobUpdate {
+  /** @minLength 5 */
+  title: string;
+  /** @minLength 20 */
+  description: string;
+  /** @minLength 5 */
+  contact: string;
+  districtId: number;
+  /** @nullable */
+  salary: string | null;
+  /** @nullable */
+  jobType: string | null;
+  /**
+   * Required for non-administrator requests
+   * @pattern ^\d{4}$
+   */
+  pin?: string;
+}
+
+export interface JobAuthorizationInput {
+  /** @pattern ^\d{4}$ */
+  pin?: string;
+}
+
+export interface JobVisibilityUpdate {
+  isHidden: boolean;
+}
+
+export interface AdminLoginInput {
+  /** @minLength 1 */
+  password: string;
+}
+
+export interface AdminSession {
+  authenticated: boolean;
 }
 
 export interface JobsListResponse {

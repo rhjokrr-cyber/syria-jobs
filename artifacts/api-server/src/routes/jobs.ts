@@ -1,19 +1,80 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Request, type Response } from "express";
 import { db, jobsTable, provincesTable, districtsTable } from "@workspace/db";
 import {
   CreateJobBody,
   GetJobParams,
   GetJobResponse,
   DeleteJobParams,
+  DeleteJobBody,
+  UpdateJobParams,
+  UpdateJobBody,
+  UpdateJobResponse,
+  SetJobVisibilityParams,
+  SetJobVisibilityBody,
+  SetJobVisibilityResponse,
   ListJobsResponse,
   GetJobStatsResponse,
   ListRecentJobsResponse,
   ListJobsQueryParams,
   ListRecentJobsQueryParams,
 } from "@workspace/api-zod";
-import { eq, ilike, or, desc, count, sql } from "drizzle-orm";
+import { and, eq, ilike, or, desc, count, sql } from "drizzle-orm";
+import {
+  clearFailedAttempts,
+  getAttemptStatus,
+  getRequestIdentity,
+  hasSessionSecret,
+  hashPin,
+  isAdminAuthenticated,
+  recordFailedAttempt,
+  verifyPin,
+} from "../lib/security";
 
 const router: IRouter = Router();
+const JOB_PIN_SCOPE = "job-pin";
+
+function sendRateLimitResponse(res: Response, retryAfterSeconds: number): void {
+  res.setHeader("Retry-After", String(retryAfterSeconds));
+  res.status(429).json({ error: "محاولات كثيرة. حاول مرة أخرى لاحقاً." });
+}
+
+async function authorizeJobMutation(
+  req: Request,
+  res: Response,
+  jobId: number,
+  pinHash: string | null,
+  submittedPin: string | undefined,
+): Promise<boolean> {
+  if (isAdminAuthenticated(req)) {
+    return true;
+  }
+
+  if (!hasSessionSecret()) {
+    res.status(503).json({ error: "إعدادات الحماية غير مكتملة." });
+    return false;
+  }
+
+  const identity = `${getRequestIdentity(req)}:${jobId}`;
+  const attemptStatus = await getAttemptStatus(JOB_PIN_SCOPE, identity);
+  if (attemptStatus.blocked) {
+    sendRateLimitResponse(res, attemptStatus.retryAfterSeconds);
+    return false;
+  }
+
+  if (await verifyPin(submittedPin, pinHash)) {
+    await clearFailedAttempts(JOB_PIN_SCOPE, identity);
+    return true;
+  }
+
+  const failureStatus = await recordFailedAttempt(JOB_PIN_SCOPE, identity);
+  if (failureStatus.blocked) {
+    sendRateLimitResponse(res, failureStatus.retryAfterSeconds);
+    return false;
+  }
+
+  res.status(403).json({ error: "رمز PIN غير صحيح أو غير متوفر لهذا الإعلان." });
+  return false;
+}
 
 function buildJobSelect() {
   return db
@@ -29,6 +90,7 @@ function buildJobSelect() {
       salary: jobsTable.salary,
       jobType: jobsTable.jobType,
       createdAt: jobsTable.createdAt,
+      isHidden: jobsTable.isHidden,
     })
     .from(jobsTable)
     .innerJoin(districtsTable, eq(jobsTable.districtId, districtsTable.id))
@@ -36,7 +98,10 @@ function buildJobSelect() {
 }
 
 router.get("/jobs/stats", async (req, res): Promise<void> => {
-  const [totalJobsRow] = await db.select({ count: count() }).from(jobsTable);
+  const [totalJobsRow] = await db
+    .select({ count: count() })
+    .from(jobsTable)
+    .where(eq(jobsTable.isHidden, false));
   const [totalProvincesRow] = await db.select({ count: count() }).from(provincesTable);
 
   const oneWeekAgo = new Date();
@@ -44,7 +109,12 @@ router.get("/jobs/stats", async (req, res): Promise<void> => {
   const [recentCountRow] = await db
     .select({ count: count() })
     .from(jobsTable)
-    .where(sql`${jobsTable.createdAt} >= ${oneWeekAgo}`);
+    .where(
+      and(
+        eq(jobsTable.isHidden, false),
+        sql`${jobsTable.createdAt} >= ${oneWeekAgo}`,
+      ),
+    );
 
   const jobsByProvinceRaw = await db
     .select({
@@ -54,6 +124,7 @@ router.get("/jobs/stats", async (req, res): Promise<void> => {
     .from(jobsTable)
     .innerJoin(districtsTable, eq(jobsTable.districtId, districtsTable.id))
     .innerJoin(provincesTable, eq(districtsTable.provinceId, provincesTable.id))
+    .where(eq(jobsTable.isHidden, false))
     .groupBy(provincesTable.name)
     .orderBy(desc(count()));
 
@@ -74,7 +145,10 @@ router.get("/jobs/recent", async (req, res): Promise<void> => {
   const queryParams = ListRecentJobsQueryParams.safeParse(req.query);
   const limit = queryParams.success ? (queryParams.data.limit ?? 10) : 10;
 
-  const jobs = await buildJobSelect().orderBy(desc(jobsTable.createdAt)).limit(limit);
+  const jobs = await buildJobSelect()
+    .where(eq(jobsTable.isHidden, false))
+    .orderBy(desc(jobsTable.createdAt))
+    .limit(limit);
 
   res.json(ListRecentJobsResponse.parse(jobs));
 });
@@ -82,8 +156,7 @@ router.get("/jobs/recent", async (req, res): Promise<void> => {
 router.get("/jobs", async (req, res): Promise<void> => {
   const queryParams = ListJobsQueryParams.safeParse(req.query);
 
-  let query = buildJobSelect();
-  const conditions = [];
+  const conditions = [eq(jobsTable.isHidden, false)];
 
   if (queryParams.success) {
     const { province, district, search } = queryParams.data;
@@ -104,16 +177,12 @@ router.get("/jobs", async (req, res): Promise<void> => {
     }
   }
 
-  const baseQuery = conditions.length > 0
-    ? query.where(conditions.length === 1 ? conditions[0] : sql`${conditions[0]}`)
-    : query;
-
   const limitVal = (queryParams.success && queryParams.data.limit) ? queryParams.data.limit : 50;
   const offsetVal = (queryParams.success && queryParams.data.offset) ? queryParams.data.offset : 0;
 
   const jobs = await buildJobSelect()
     .$dynamic()
-    .where(conditions.length > 0 ? (conditions.length === 1 ? conditions[0] : sql`${conditions.reduce((a, b) => sql`${a} AND ${b}`)}`) : undefined)
+    .where(and(...conditions))
     .orderBy(desc(jobsTable.createdAt))
     .limit(limitVal)
     .offset(offsetVal);
@@ -123,13 +192,7 @@ router.get("/jobs", async (req, res): Promise<void> => {
     .from(jobsTable)
     .innerJoin(districtsTable, eq(jobsTable.districtId, districtsTable.id))
     .innerJoin(provincesTable, eq(districtsTable.provinceId, provincesTable.id))
-    .where(
-      conditions.length > 0
-        ? conditions.length === 1
-          ? conditions[0]
-          : sql`${conditions.reduce((a, b) => sql`${a} AND ${b}`)}`
-        : undefined
-    );
+    .where(and(...conditions));
 
   res.json(ListJobsResponse.parse({ jobs, total: totalRow?.count ?? 0 }));
 });
@@ -141,9 +204,14 @@ router.post("/jobs", async (req, res): Promise<void> => {
     return;
   }
 
+  const { pin, ...jobFields } = parsed.data;
   const [inserted] = await db
     .insert(jobsTable)
-    .values(parsed.data)
+    .values({
+      ...jobFields,
+      pinHash: await hashPin(pin),
+      isHidden: false,
+    })
     .returning();
 
   const [job] = await buildJobSelect().where(eq(jobsTable.id, inserted.id));
@@ -159,7 +227,17 @@ router.get("/jobs/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [job] = await buildJobSelect().where(eq(jobsTable.id, params.data.id));
+  const isAdmin = isAdminAuthenticated(req);
+  const [job] = await buildJobSelect()
+    .$dynamic()
+    .where(
+      isAdmin
+        ? eq(jobsTable.id, params.data.id)
+        : and(
+            eq(jobsTable.id, params.data.id),
+            eq(jobsTable.isHidden, false),
+          ),
+    );
   if (!job) {
     res.status(404).json({ error: "Job not found" });
     return;
@@ -176,6 +254,33 @@ router.delete("/jobs/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  const parsedBody = DeleteJobBody.safeParse(req.body);
+  if (!parsedBody.success) {
+    res.status(400).json({ error: parsedBody.error.message });
+    return;
+  }
+
+  const [existing] = await db
+    .select({ pinHash: jobsTable.pinHash })
+    .from(jobsTable)
+    .where(eq(jobsTable.id, params.data.id));
+  if (!existing) {
+    res.status(404).json({ error: "Job not found" });
+    return;
+  }
+
+  if (
+    !(await authorizeJobMutation(
+      req,
+      res,
+      params.data.id,
+      existing.pinHash,
+      parsedBody.data.pin,
+    ))
+  ) {
+    return;
+  }
+
   const [deleted] = await db
     .delete(jobsTable)
     .where(eq(jobsTable.id, params.data.id))
@@ -187,6 +292,91 @@ router.delete("/jobs/:id", async (req, res): Promise<void> => {
   }
 
   res.sendStatus(204);
+});
+
+router.patch("/jobs/:id", async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const params = UpdateJobParams.safeParse({ id: parseInt(raw, 10) });
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const parsedBody = UpdateJobBody.safeParse(req.body);
+  if (!parsedBody.success) {
+    res.status(400).json({ error: parsedBody.error.message });
+    return;
+  }
+
+  const [existing] = await db
+    .select({ pinHash: jobsTable.pinHash })
+    .from(jobsTable)
+    .where(eq(jobsTable.id, params.data.id));
+  if (!existing) {
+    res.status(404).json({ error: "Job not found" });
+    return;
+  }
+
+  if (
+    !(await authorizeJobMutation(
+      req,
+      res,
+      params.data.id,
+      existing.pinHash,
+      parsedBody.data.pin,
+    ))
+  ) {
+    return;
+  }
+
+  const { pin: _pin, ...jobFields } = parsedBody.data;
+  const [updated] = await db
+    .update(jobsTable)
+    .set(jobFields)
+    .where(eq(jobsTable.id, params.data.id))
+    .returning({ id: jobsTable.id });
+
+  if (!updated) {
+    res.status(404).json({ error: "Job not found" });
+    return;
+  }
+
+  const [job] = await buildJobSelect().where(eq(jobsTable.id, updated.id));
+  res.json(UpdateJobResponse.parse(job));
+});
+
+router.patch("/jobs/:id/visibility", async (req, res): Promise<void> => {
+  if (!isAdminAuthenticated(req)) {
+    res.status(401).json({ error: "يلزم تسجيل الدخول إلى لوحة الإدارة." });
+    return;
+  }
+
+  const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const params = SetJobVisibilityParams.safeParse({ id: parseInt(raw, 10) });
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const parsedBody = SetJobVisibilityBody.safeParse(req.body);
+  if (!parsedBody.success) {
+    res.status(400).json({ error: parsedBody.error.message });
+    return;
+  }
+
+  const [updated] = await db
+    .update(jobsTable)
+    .set({ isHidden: parsedBody.data.isHidden })
+    .where(eq(jobsTable.id, params.data.id))
+    .returning({ id: jobsTable.id });
+
+  if (!updated) {
+    res.status(404).json({ error: "Job not found" });
+    return;
+  }
+
+  const [job] = await buildJobSelect().where(eq(jobsTable.id, updated.id));
+  res.json(SetJobVisibilityResponse.parse(job));
 });
 
 export default router;
