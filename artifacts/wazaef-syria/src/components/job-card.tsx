@@ -34,14 +34,14 @@ export function JobCard({ job, index = 0 }: { job: Job, index?: number }) {
             <p className="text-muted-foreground line-clamp-2 text-sm leading-relaxed mb-4">
               {job.description}
             </p>
-            <div className="flex flex-wrap gap-2 mt-auto">
+            <div className="mt-auto flex max-w-full flex-wrap gap-2 whitespace-normal [overflow-wrap:anywhere]">
               {job.jobType && (
-                <Badge variant="secondary" className="bg-secondary/50 font-normal">
+                <Badge variant="secondary" className="max-w-full whitespace-normal bg-secondary/50 font-normal [overflow-wrap:anywhere]">
                   {job.jobType}
                 </Badge>
               )}
               {job.salary && (
-                <Badge variant="outline" className="font-normal text-primary border-primary/20 bg-primary/5">
+                <Badge variant="outline" className="max-w-full whitespace-normal border-primary/20 bg-primary/5 font-normal text-primary [overflow-wrap:anywhere]">
                   {job.salary}
                 </Badge>
               )}

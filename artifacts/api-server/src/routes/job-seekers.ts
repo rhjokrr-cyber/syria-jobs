@@ -1,0 +1,292 @@
+import { and, count, desc, eq, ilike } from "drizzle-orm";
+import { Router, type IRouter } from "express";
+import { db, districtsTable, jobSeekersTable, provincesTable } from "@workspace/db";
+import {
+  CreateJobSeekerBody,
+  DeleteJobSeekerBody,
+  DeleteJobSeekerParams,
+  GetJobSeekerParams,
+  GetJobSeekerResponse,
+  ListJobSeekersQueryParams,
+  ListJobSeekersResponse,
+  SetJobSeekerVisibilityBody,
+  SetJobSeekerVisibilityParams,
+  SetJobSeekerVisibilityResponse,
+  UpdateJobSeekerBody,
+  UpdateJobSeekerParams,
+  UpdateJobSeekerResponse,
+} from "@workspace/api-zod";
+import {
+  authorizePinMutation,
+  hashPin,
+  isAdminAuthenticated,
+} from "../lib/security";
+
+const router: IRouter = Router();
+const JOB_SEEKER_PIN_SCOPE = "job-seeker-pin";
+
+function buildJobSeekerSelect() {
+  return db
+    .select({
+      id: jobSeekersTable.id,
+      name: jobSeekersTable.name,
+      profession: jobSeekersTable.profession,
+      provinceId: provincesTable.id,
+      provinceName: provincesTable.name,
+      districtId: jobSeekersTable.districtId,
+      districtName: districtsTable.name,
+      experienceYears: jobSeekersTable.experienceYears,
+      skills: jobSeekersTable.skills,
+      bio: jobSeekersTable.bio,
+      desiredJobType: jobSeekersTable.desiredJobType,
+      contactMethod: jobSeekersTable.contactMethod,
+      contact: jobSeekersTable.contact,
+      createdAt: jobSeekersTable.createdAt,
+      isHidden: jobSeekersTable.isHidden,
+    })
+    .from(jobSeekersTable)
+    .innerJoin(
+      districtsTable,
+      eq(jobSeekersTable.districtId, districtsTable.id),
+    )
+    .innerJoin(
+      provincesTable,
+      eq(districtsTable.provinceId, provincesTable.id),
+    );
+}
+
+router.get("/job-seekers", async (req, res): Promise<void> => {
+  const parsed = ListJobSeekersQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const conditions = [eq(jobSeekersTable.isHidden, false)];
+  const { profession, province, district, limit, offset } = parsed.data;
+  if (profession?.trim()) {
+    conditions.push(ilike(jobSeekersTable.profession, `%${profession.trim()}%`));
+  }
+  if (province?.trim()) {
+    conditions.push(ilike(provincesTable.name, `%${province.trim()}%`));
+  }
+  if (district?.trim()) {
+    conditions.push(ilike(districtsTable.name, `%${district.trim()}%`));
+  }
+
+  const jobSeekers = await buildJobSeekerSelect()
+    .$dynamic()
+    .where(and(...conditions))
+    .orderBy(desc(jobSeekersTable.createdAt))
+    .limit(limit)
+    .offset(offset);
+  const [totalRow] = await db
+    .select({ count: count() })
+    .from(jobSeekersTable)
+    .innerJoin(
+      districtsTable,
+      eq(jobSeekersTable.districtId, districtsTable.id),
+    )
+    .innerJoin(
+      provincesTable,
+      eq(districtsTable.provinceId, provincesTable.id),
+    )
+    .where(and(...conditions));
+
+  res.json(
+    ListJobSeekersResponse.parse({
+      jobSeekers,
+      total: totalRow?.count ?? 0,
+    }),
+  );
+});
+
+router.post("/job-seekers", async (req, res): Promise<void> => {
+  const parsed = CreateJobSeekerBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const [district] = await db
+    .select({ id: districtsTable.id })
+    .from(districtsTable)
+    .where(eq(districtsTable.id, parsed.data.districtId));
+  if (!district) {
+    res.status(400).json({ error: "المنطقة المحددة غير موجودة." });
+    return;
+  }
+
+  const { pin, ...profileFields } = parsed.data;
+  const [inserted] = await db
+    .insert(jobSeekersTable)
+    .values({
+      ...profileFields,
+      pinHash: await hashPin(pin),
+      isHidden: false,
+    })
+    .returning({ id: jobSeekersTable.id });
+  const [jobSeeker] = await buildJobSeekerSelect().where(
+    eq(jobSeekersTable.id, inserted.id),
+  );
+
+  res.status(201).json(GetJobSeekerResponse.parse(jobSeeker));
+});
+
+router.get("/job-seekers/:id", async (req, res): Promise<void> => {
+  const params = GetJobSeekerParams.safeParse({ id: req.params.id });
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const isAdmin = isAdminAuthenticated(req);
+  const [jobSeeker] = await buildJobSeekerSelect()
+    .$dynamic()
+    .where(
+      isAdmin
+        ? eq(jobSeekersTable.id, params.data.id)
+        : and(
+            eq(jobSeekersTable.id, params.data.id),
+            eq(jobSeekersTable.isHidden, false),
+          ),
+    );
+  if (!jobSeeker) {
+    res.status(404).json({ error: "الملف غير موجود." });
+    return;
+  }
+
+  res.json(GetJobSeekerResponse.parse(jobSeeker));
+});
+
+router.patch("/job-seekers/:id", async (req, res): Promise<void> => {
+  const params = UpdateJobSeekerParams.safeParse({ id: req.params.id });
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const parsed = UpdateJobSeekerBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const [existing] = await db
+    .select({ pinHash: jobSeekersTable.pinHash })
+    .from(jobSeekersTable)
+    .where(eq(jobSeekersTable.id, params.data.id));
+  if (!existing) {
+    res.status(404).json({ error: "الملف غير موجود." });
+    return;
+  }
+
+  if (
+    !(await authorizePinMutation(
+      req,
+      res,
+      JOB_SEEKER_PIN_SCOPE,
+      params.data.id,
+      existing.pinHash,
+      parsed.data.pin,
+    ))
+  ) {
+    return;
+  }
+
+  const { pin: _pin, ...profileFields } = parsed.data;
+  const [updated] = await db
+    .update(jobSeekersTable)
+    .set(profileFields)
+    .where(eq(jobSeekersTable.id, params.data.id))
+    .returning({ id: jobSeekersTable.id });
+  if (!updated) {
+    res.status(404).json({ error: "الملف غير موجود." });
+    return;
+  }
+
+  const [jobSeeker] = await buildJobSeekerSelect().where(
+    eq(jobSeekersTable.id, updated.id),
+  );
+  res.json(UpdateJobSeekerResponse.parse(jobSeeker));
+});
+
+router.delete("/job-seekers/:id", async (req, res): Promise<void> => {
+  const params = DeleteJobSeekerParams.safeParse({ id: req.params.id });
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const parsed = DeleteJobSeekerBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const [existing] = await db
+    .select({ pinHash: jobSeekersTable.pinHash })
+    .from(jobSeekersTable)
+    .where(eq(jobSeekersTable.id, params.data.id));
+  if (!existing) {
+    res.status(404).json({ error: "الملف غير موجود." });
+    return;
+  }
+
+  if (
+    !(await authorizePinMutation(
+      req,
+      res,
+      JOB_SEEKER_PIN_SCOPE,
+      params.data.id,
+      existing.pinHash,
+      parsed.data.pin,
+    ))
+  ) {
+    return;
+  }
+
+  await db.delete(jobSeekersTable).where(eq(jobSeekersTable.id, params.data.id));
+  res.sendStatus(204);
+});
+
+router.patch(
+  "/job-seekers/:id/visibility",
+  async (req, res): Promise<void> => {
+    if (!isAdminAuthenticated(req)) {
+      res.status(401).json({ error: "يلزم تسجيل الدخول إلى لوحة الإدارة." });
+      return;
+    }
+
+    const params = SetJobSeekerVisibilityParams.safeParse({
+      id: req.params.id,
+    });
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+
+    const parsed = SetJobSeekerVisibilityBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+
+    const [updated] = await db
+      .update(jobSeekersTable)
+      .set({ isHidden: parsed.data.isHidden })
+      .where(eq(jobSeekersTable.id, params.data.id))
+      .returning({ id: jobSeekersTable.id });
+    if (!updated) {
+      res.status(404).json({ error: "الملف غير موجود." });
+      return;
+    }
+
+    const [jobSeeker] = await buildJobSeekerSelect().where(
+      eq(jobSeekersTable.id, updated.id),
+    );
+    res.json(SetJobSeekerVisibilityResponse.parse(jobSeeker));
+  },
+);
+
+export default router;

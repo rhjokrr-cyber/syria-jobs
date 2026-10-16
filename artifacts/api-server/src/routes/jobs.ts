@@ -1,4 +1,4 @@
-import { Router, type IRouter, type Request, type Response } from "express";
+import { Router, type IRouter } from "express";
 import { db, jobsTable, provincesTable, districtsTable } from "@workspace/db";
 import {
   CreateJobBody,
@@ -20,61 +20,12 @@ import {
 } from "@workspace/api-zod";
 import { and, eq, ilike, or, desc, count, sql } from "drizzle-orm";
 import {
-  clearFailedAttempts,
-  getAttemptStatus,
-  getRequestIdentity,
-  hasSessionSecret,
+  authorizePinMutation,
   hashPin,
   isAdminAuthenticated,
-  recordFailedAttempt,
-  verifyPin,
 } from "../lib/security";
 
 const router: IRouter = Router();
-const JOB_PIN_SCOPE = "job-pin";
-
-function sendRateLimitResponse(res: Response, retryAfterSeconds: number): void {
-  res.setHeader("Retry-After", String(retryAfterSeconds));
-  res.status(429).json({ error: "محاولات كثيرة. حاول مرة أخرى لاحقاً." });
-}
-
-async function authorizeJobMutation(
-  req: Request,
-  res: Response,
-  jobId: number,
-  pinHash: string | null,
-  submittedPin: string | undefined,
-): Promise<boolean> {
-  if (isAdminAuthenticated(req)) {
-    return true;
-  }
-
-  if (!hasSessionSecret()) {
-    res.status(503).json({ error: "إعدادات الحماية غير مكتملة." });
-    return false;
-  }
-
-  const identity = `${getRequestIdentity(req)}:${jobId}`;
-  const attemptStatus = await getAttemptStatus(JOB_PIN_SCOPE, identity);
-  if (attemptStatus.blocked) {
-    sendRateLimitResponse(res, attemptStatus.retryAfterSeconds);
-    return false;
-  }
-
-  if (await verifyPin(submittedPin, pinHash)) {
-    await clearFailedAttempts(JOB_PIN_SCOPE, identity);
-    return true;
-  }
-
-  const failureStatus = await recordFailedAttempt(JOB_PIN_SCOPE, identity);
-  if (failureStatus.blocked) {
-    sendRateLimitResponse(res, failureStatus.retryAfterSeconds);
-    return false;
-  }
-
-  res.status(403).json({ error: "رمز PIN غير صحيح أو غير متوفر لهذا الإعلان." });
-  return false;
-}
 
 function buildJobSelect() {
   return db
@@ -159,7 +110,7 @@ router.get("/jobs", async (req, res): Promise<void> => {
   const conditions = [eq(jobsTable.isHidden, false)];
 
   if (queryParams.success) {
-    const { province, district, search } = queryParams.data;
+    const { province, district, search, profession } = queryParams.data;
 
     if (province) {
       conditions.push(ilike(provincesTable.name, `%${province}%`));
@@ -173,6 +124,15 @@ router.get("/jobs", async (req, res): Promise<void> => {
           ilike(jobsTable.title, `%${search}%`),
           ilike(jobsTable.description, `%${search}%`)
         )!
+      );
+    }
+    if (profession) {
+      conditions.push(
+        or(
+          ilike(jobsTable.title, `%${profession}%`),
+          ilike(jobsTable.description, `%${profession}%`),
+          ilike(jobsTable.jobType, `%${profession}%`),
+        )!,
       );
     }
   }
@@ -270,9 +230,10 @@ router.delete("/jobs/:id", async (req, res): Promise<void> => {
   }
 
   if (
-    !(await authorizeJobMutation(
+    !(await authorizePinMutation(
       req,
       res,
+      "job-pin",
       params.data.id,
       existing.pinHash,
       parsedBody.data.pin,
@@ -318,9 +279,10 @@ router.patch("/jobs/:id", async (req, res): Promise<void> => {
   }
 
   if (
-    !(await authorizeJobMutation(
+    !(await authorizePinMutation(
       req,
       res,
+      "job-pin",
       params.data.id,
       existing.pinHash,
       parsedBody.data.pin,

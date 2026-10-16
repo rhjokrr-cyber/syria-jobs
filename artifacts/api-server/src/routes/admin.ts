@@ -4,6 +4,7 @@ import {
   db,
   districtsTable,
   jobsTable,
+  jobSeekersTable,
   provincesTable,
 } from "@workspace/db";
 import {
@@ -11,6 +12,7 @@ import {
   AdminLoginResponse,
   GetAdminSessionResponse,
   ListAdminJobsResponse,
+  ListAdminJobSeekersResponse,
 } from "@workspace/api-zod";
 import {
   clearAdminSessionCookie,
@@ -115,6 +117,49 @@ router.get("/admin/jobs", async (req, res): Promise<void> => {
     .orderBy(desc(jobsTable.createdAt));
 
   res.json(ListAdminJobsResponse.parse({ jobs, total: jobs.length }));
+});
+
+router.get("/admin/job-seekers", async (req, res): Promise<void> => {
+  if (!isAdminAuthenticated(req)) {
+    res.status(401).json({ error: "يلزم تسجيل الدخول إلى لوحة الإدارة." });
+    return;
+  }
+
+  const jobSeekers = await db
+    .select({
+      id: jobSeekersTable.id,
+      name: jobSeekersTable.name,
+      profession: jobSeekersTable.profession,
+      provinceId: provincesTable.id,
+      provinceName: provincesTable.name,
+      districtId: jobSeekersTable.districtId,
+      districtName: districtsTable.name,
+      experienceYears: jobSeekersTable.experienceYears,
+      skills: jobSeekersTable.skills,
+      bio: jobSeekersTable.bio,
+      desiredJobType: jobSeekersTable.desiredJobType,
+      contactMethod: jobSeekersTable.contactMethod,
+      contact: jobSeekersTable.contact,
+      createdAt: jobSeekersTable.createdAt,
+      isHidden: jobSeekersTable.isHidden,
+    })
+    .from(jobSeekersTable)
+    .innerJoin(
+      districtsTable,
+      eq(jobSeekersTable.districtId, districtsTable.id),
+    )
+    .innerJoin(
+      provincesTable,
+      eq(districtsTable.provinceId, provincesTable.id),
+    )
+    .orderBy(desc(jobSeekersTable.createdAt));
+
+  res.json(
+    ListAdminJobSeekersResponse.parse({
+      jobSeekers,
+      total: jobSeekers.length,
+    }),
+  );
 });
 
 export default router;
