@@ -48,6 +48,11 @@ export interface JobInput {
    * @pattern ^\d{4}$
    */
   pin: string;
+  /**
+   * Hidden anti-spam field; must remain empty
+   * @maxLength 200
+   */
+  honeypot?: string;
 }
 
 export interface JobUpdate {
@@ -187,6 +192,11 @@ export interface JobSeekerInput {
   contact: string;
   /** @pattern ^\d{4}$ */
   pin: string;
+  /**
+   * Hidden anti-spam field; must remain empty
+   * @maxLength 200
+   */
+  honeypot?: string;
 }
 
 /**
@@ -254,6 +264,92 @@ export interface JobSeekerVisibilityUpdate {
 export interface JobSeekersListResponse {
   jobSeekers: JobSeeker[];
   total: number;
+}
+
+export type ListingType = (typeof ListingType)[keyof typeof ListingType];
+
+export const ListingType = {
+  job: "job",
+  job_seeker: "job_seeker",
+} as const;
+
+export type ListingReportReason =
+  (typeof ListingReportReason)[keyof typeof ListingReportReason];
+
+export const ListingReportReason = {
+  fraud: "fraud",
+  money_request: "money_request",
+  abusive_content: "abusive_content",
+  incorrect_information: "incorrect_information",
+  duplicate: "duplicate",
+} as const;
+
+export interface ListingReportInput {
+  listingType: ListingType;
+  /** @minimum 1 */
+  listingId: number;
+  reason: ListingReportReason;
+}
+
+export interface ListingReportCreated {
+  reportId: number;
+  listingType: ListingType;
+  listingId: number;
+  reportCount: number;
+  isHidden: boolean;
+}
+
+export interface AdminReportItem {
+  id: number;
+  reason: ListingReportReason;
+  createdAt: string;
+}
+
+export interface AdminReportGroup {
+  listingType: ListingType;
+  listingId: number;
+  listingTitle: string;
+  /** @nullable */
+  provinceName: string | null;
+  /** @nullable */
+  districtName: string | null;
+  totalReports: number;
+  reports: AdminReportItem[];
+  isHidden: boolean;
+  targetExists: boolean;
+  latestReportAt: string;
+}
+
+export interface AdminReportsListResponse {
+  reports: AdminReportGroup[];
+  total: number;
+}
+
+export type AdminReportDecisionInputAction =
+  (typeof AdminReportDecisionInputAction)[keyof typeof AdminReportDecisionInputAction];
+
+export const AdminReportDecisionInputAction = {
+  restore: "restore",
+  delete: "delete",
+} as const;
+
+export interface AdminReportDecisionInput {
+  action: AdminReportDecisionInputAction;
+}
+
+export type AdminReportDecisionResponseAction =
+  (typeof AdminReportDecisionResponseAction)[keyof typeof AdminReportDecisionResponseAction];
+
+export const AdminReportDecisionResponseAction = {
+  restore: "restore",
+  delete: "delete",
+} as const;
+
+export interface AdminReportDecisionResponse {
+  listingType: ListingType;
+  listingId: number;
+  action: AdminReportDecisionResponseAction;
+  resolvedReports: number;
 }
 
 export type ListJobsParams = {

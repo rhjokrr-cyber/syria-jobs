@@ -18,4 +18,9 @@ export interface JobInput {
    * @pattern ^\d{4}$
    */
   pin: string;
+  /**
+   * Hidden anti-spam field; must remain empty
+   * @maxLength 200
+   */
+  honeypot?: string;
 }

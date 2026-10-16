@@ -18,6 +18,9 @@ import type {
 
 import type {
   AdminLoginInput,
+  AdminReportDecisionInput,
+  AdminReportDecisionResponse,
+  AdminReportsListResponse,
   AdminSession,
   HealthStatus,
   Job,
@@ -35,6 +38,9 @@ import type {
   ListJobSeekersParams,
   ListJobsParams,
   ListRecentJobsParams,
+  ListingReportCreated,
+  ListingReportInput,
+  ListingType,
   Province,
 } from "./api.schemas";
 
@@ -311,7 +317,7 @@ export const createJob = async (
 };
 
 export const getCreateJobMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -352,13 +358,13 @@ export type CreateJobMutationResult = NonNullable<
   Awaited<ReturnType<typeof createJob>>
 >;
 export type CreateJobMutationBody = BodyType<JobInput>;
-export type CreateJobMutationError = ErrorType<unknown>;
+export type CreateJobMutationError = ErrorType<void>;
 
 /**
  * @summary Create a new job listing
  */
 export const useCreateJob = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -1798,3 +1804,278 @@ export function useListAdminJobSeekers<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Report a job or job seeker profile
+ */
+export const getCreateListingReportUrl = () => {
+  return `/api/reports`;
+};
+
+export const createListingReport = async (
+  listingReportInput: ListingReportInput,
+  options?: RequestInit,
+): Promise<ListingReportCreated> => {
+  return customFetch<ListingReportCreated>(getCreateListingReportUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(listingReportInput),
+  });
+};
+
+export const getCreateListingReportMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createListingReport>>,
+    TError,
+    { data: BodyType<ListingReportInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createListingReport>>,
+  TError,
+  { data: BodyType<ListingReportInput> },
+  TContext
+> => {
+  const mutationKey = ["createListingReport"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createListingReport>>,
+    { data: BodyType<ListingReportInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createListingReport(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateListingReportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createListingReport>>
+>;
+export type CreateListingReportMutationBody = BodyType<ListingReportInput>;
+export type CreateListingReportMutationError = ErrorType<void>;
+
+/**
+ * @summary Report a job or job seeker profile
+ */
+export const useCreateListingReport = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createListingReport>>,
+    TError,
+    { data: BodyType<ListingReportInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createListingReport>>,
+  TError,
+  { data: BodyType<ListingReportInput> },
+  TContext
+> => {
+  return useMutation(getCreateListingReportMutationOptions(options));
+};
+
+/**
+ * @summary List unresolved listing reports for moderation
+ */
+export const getListAdminReportsUrl = () => {
+  return `/api/admin/reports`;
+};
+
+export const listAdminReports = async (
+  options?: RequestInit,
+): Promise<AdminReportsListResponse> => {
+  return customFetch<AdminReportsListResponse>(getListAdminReportsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAdminReportsQueryKey = () => {
+  return [`/api/admin/reports`] as const;
+};
+
+export const getListAdminReportsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAdminReports>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminReports>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListAdminReportsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listAdminReports>>
+  > = ({ signal }) => listAdminReports({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminReports>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAdminReportsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAdminReports>>
+>;
+export type ListAdminReportsQueryError = ErrorType<void>;
+
+/**
+ * @summary List unresolved listing reports for moderation
+ */
+
+export function useListAdminReports<
+  TData = Awaited<ReturnType<typeof listAdminReports>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminReports>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminReportsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Restore or delete a reported listing
+ */
+export const getReviewAdminReportUrl = (
+  listingType: ListingType,
+  listingId: number,
+) => {
+  return `/api/admin/reports/${listingType}/${listingId}`;
+};
+
+export const reviewAdminReport = async (
+  listingType: ListingType,
+  listingId: number,
+  adminReportDecisionInput: AdminReportDecisionInput,
+  options?: RequestInit,
+): Promise<AdminReportDecisionResponse> => {
+  return customFetch<AdminReportDecisionResponse>(
+    getReviewAdminReportUrl(listingType, listingId),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(adminReportDecisionInput),
+    },
+  );
+};
+
+export const getReviewAdminReportMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reviewAdminReport>>,
+    TError,
+    {
+      listingType: ListingType;
+      listingId: number;
+      data: BodyType<AdminReportDecisionInput>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof reviewAdminReport>>,
+  TError,
+  {
+    listingType: ListingType;
+    listingId: number;
+    data: BodyType<AdminReportDecisionInput>;
+  },
+  TContext
+> => {
+  const mutationKey = ["reviewAdminReport"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof reviewAdminReport>>,
+    {
+      listingType: ListingType;
+      listingId: number;
+      data: BodyType<AdminReportDecisionInput>;
+    }
+  > = (props) => {
+    const { listingType, listingId, data } = props ?? {};
+
+    return reviewAdminReport(listingType, listingId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReviewAdminReportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof reviewAdminReport>>
+>;
+export type ReviewAdminReportMutationBody = BodyType<AdminReportDecisionInput>;
+export type ReviewAdminReportMutationError = ErrorType<void>;
+
+/**
+ * @summary Restore or delete a reported listing
+ */
+export const useReviewAdminReport = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reviewAdminReport>>,
+    TError,
+    {
+      listingType: ListingType;
+      listingId: number;
+      data: BodyType<AdminReportDecisionInput>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof reviewAdminReport>>,
+  TError,
+  {
+    listingType: ListingType;
+    listingId: number;
+    data: BodyType<AdminReportDecisionInput>;
+  },
+  TContext
+> => {
+  return useMutation(getReviewAdminReportMutationOptions(options));
+};

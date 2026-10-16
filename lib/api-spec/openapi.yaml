@@ -18,6 +18,8 @@ tags:
     description: Administrator session and moderation
   - name: jobSeekers
     description: Public job seeker profiles
+  - name: reports
+    description: Listing reports and moderation
 paths:
   /healthz:
     get:
@@ -104,6 +106,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Job"
+        "400":
+          description: Invalid input or spam submission
+        "429":
+          description: Daily publishing limit reached
 
   /admin/login:
     post:
@@ -481,6 +487,87 @@ paths:
         "401":
           description: Administrator session required
 
+  /reports:
+    post:
+      operationId: createListingReport
+      tags: [reports]
+      summary: Report a job or job seeker profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListingReportInput"
+      responses:
+        "201":
+          description: Report recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListingReportCreated"
+        "400":
+          description: Invalid report
+        "404":
+          description: Listing not found
+        "409":
+          description: This device already reported this listing
+
+  /admin/reports:
+    get:
+      operationId: listAdminReports
+      tags: [reports]
+      summary: List unresolved listing reports for moderation
+      security:
+        - adminSession: []
+      responses:
+        "200":
+          description: Pending report groups
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminReportsListResponse"
+        "401":
+          description: Administrator session required
+
+  /admin/reports/{listingType}/{listingId}:
+    patch:
+      operationId: reviewAdminReport
+      tags: [reports]
+      summary: Restore or delete a reported listing
+      security:
+        - adminSession: []
+      parameters:
+        - name: listingType
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ListingType"
+        - name: listingId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminReportDecisionInput"
+      responses:
+        "200":
+          description: Listing review completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminReportDecisionResponse"
+        "400":
+          description: Invalid action or listing type
+        "401":
+          description: Administrator session required
+        "404":
+          description: Listing not found
+
 components:
   schemas:
     HealthStatus:
@@ -584,6 +671,10 @@ components:
           type: string
           pattern: "^\\d{4}$"
           description: Four-digit management PIN; never returned by the API
+        honeypot:
+          type: string
+          maxLength: 200
+          description: Hidden anti-spam field; must remain empty
       required:
         - title
         - description
@@ -788,6 +879,10 @@ components:
         pin:
           type: string
           pattern: "^\\d{4}$"
+        honeypot:
+          type: string
+          maxLength: 200
+          description: Hidden anti-spam field; must remain empty
       required:
         - name
         - profession
@@ -872,6 +967,142 @@ components:
       required:
         - jobSeekers
         - total
+
+    ListingType:
+      type: string
+      enum: [job, job_seeker]
+
+    ListingReportReason:
+      type: string
+      enum: [fraud, money_request, abusive_content, incorrect_information, duplicate]
+
+    ListingReportInput:
+      type: object
+      properties:
+        listingType:
+          $ref: "#/components/schemas/ListingType"
+        listingId:
+          type: integer
+          minimum: 1
+        reason:
+          $ref: "#/components/schemas/ListingReportReason"
+      required:
+        - listingType
+        - listingId
+        - reason
+
+    ListingReportCreated:
+      type: object
+      properties:
+        reportId:
+          type: integer
+        listingType:
+          $ref: "#/components/schemas/ListingType"
+        listingId:
+          type: integer
+        reportCount:
+          type: integer
+        isHidden:
+          type: boolean
+      required:
+        - reportId
+        - listingType
+        - listingId
+        - reportCount
+        - isHidden
+
+    AdminReportItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        reason:
+          $ref: "#/components/schemas/ListingReportReason"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - reason
+        - createdAt
+
+    AdminReportGroup:
+      type: object
+      properties:
+        listingType:
+          $ref: "#/components/schemas/ListingType"
+        listingId:
+          type: integer
+        listingTitle:
+          type: string
+        provinceName:
+          type: ["string", "null"]
+        districtName:
+          type: ["string", "null"]
+        totalReports:
+          type: integer
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminReportItem"
+        isHidden:
+          type: boolean
+        targetExists:
+          type: boolean
+        latestReportAt:
+          type: string
+          format: date-time
+      required:
+        - listingType
+        - listingId
+        - listingTitle
+        - provinceName
+        - districtName
+        - totalReports
+        - reports
+        - isHidden
+        - targetExists
+        - latestReportAt
+
+    AdminReportsListResponse:
+      type: object
+      properties:
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminReportGroup"
+        total:
+          type: integer
+      required:
+        - reports
+        - total
+
+    AdminReportDecisionInput:
+      type: object
+      properties:
+        action:
+          type: string
+          enum: [restore, delete]
+      required:
+        - action
+
+    AdminReportDecisionResponse:
+      type: object
+      properties:
+        listingType:
+          $ref: "#/components/schemas/ListingType"
+        listingId:
+          type: integer
+        action:
+          type: string
+          enum: [restore, delete]
+        resolvedReports:
+          type: integer
+      required:
+        - listingType
+        - listingId
+        - action
+        - resolvedReports
 
   securitySchemes:
     adminSession:

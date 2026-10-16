@@ -72,6 +72,7 @@ export const ListJobsResponse = zod.object({
  * @summary Create a new job listing
  */
 export const createJobBodyPinRegExp = new RegExp("^\\d{4}$");
+export const createJobBodyHoneypotMax = 200;
 
 export const CreateJobBody = zod.object({
   title: zod.string(),
@@ -84,6 +85,11 @@ export const CreateJobBody = zod.object({
     .string()
     .regex(createJobBodyPinRegExp)
     .describe("Four-digit management PIN; never returned by the API"),
+  honeypot: zod
+    .string()
+    .max(createJobBodyHoneypotMax)
+    .optional()
+    .describe("Hidden anti-spam field; must remain empty"),
 });
 
 /**
@@ -333,6 +339,7 @@ export const createJobSeekerBodyContactMin = 5;
 export const createJobSeekerBodyContactMax = 50;
 
 export const createJobSeekerBodyPinRegExp = new RegExp("^\\d{4}$");
+export const createJobSeekerBodyHoneypotMax = 200;
 
 export const CreateJobSeekerBody = zod.object({
   name: zod
@@ -370,6 +377,11 @@ export const CreateJobSeekerBody = zod.object({
     .min(createJobSeekerBodyContactMin)
     .max(createJobSeekerBodyContactMax),
   pin: zod.string().regex(createJobSeekerBodyPinRegExp),
+  honeypot: zod
+    .string()
+    .max(createJobSeekerBodyHoneypotMax)
+    .optional()
+    .describe("Hidden anti-spam field; must remain empty"),
 });
 
 /**
@@ -547,4 +559,73 @@ export const ListAdminJobSeekersResponse = zod.object({
     }),
   ),
   total: zod.number(),
+});
+
+/**
+ * @summary Report a job or job seeker profile
+ */
+
+export const CreateListingReportBody = zod.object({
+  listingType: zod.enum(["job", "job_seeker"]),
+  listingId: zod.number().min(1),
+  reason: zod.enum([
+    "fraud",
+    "money_request",
+    "abusive_content",
+    "incorrect_information",
+    "duplicate",
+  ]),
+});
+
+/**
+ * @summary List unresolved listing reports for moderation
+ */
+export const ListAdminReportsResponse = zod.object({
+  reports: zod.array(
+    zod.object({
+      listingType: zod.enum(["job", "job_seeker"]),
+      listingId: zod.number(),
+      listingTitle: zod.string(),
+      provinceName: zod.string().nullable(),
+      districtName: zod.string().nullable(),
+      totalReports: zod.number(),
+      reports: zod.array(
+        zod.object({
+          id: zod.number(),
+          reason: zod.enum([
+            "fraud",
+            "money_request",
+            "abusive_content",
+            "incorrect_information",
+            "duplicate",
+          ]),
+          createdAt: zod.coerce.date(),
+        }),
+      ),
+      isHidden: zod.boolean(),
+      targetExists: zod.boolean(),
+      latestReportAt: zod.coerce.date(),
+    }),
+  ),
+  total: zod.number(),
+});
+
+/**
+ * @summary Restore or delete a reported listing
+ */
+
+export const ReviewAdminReportParams = zod.object({
+  listingType: zod.enum(["job", "job_seeker"]),
+  listingId: zod.coerce.number().min(1),
+});
+
+export const ReviewAdminReportBody = zod.object({
+  action: zod.enum(["restore", "delete"]),
+});
+
+export const ReviewAdminReportResponse = zod.object({
+  listingType: zod.enum(["job", "job_seeker"]),
+  listingId: zod.number(),
+  action: zod.enum(["restore", "delete"]),
+  resolvedReports: zod.number(),
 });
