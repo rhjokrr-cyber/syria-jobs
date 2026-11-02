@@ -1,5 +1,11 @@
 import { Router, type IRouter } from "express";
-import { db, jobsTable, provincesTable, districtsTable } from "@workspace/db";
+import {
+  db,
+  jobsTable,
+  provincesTable,
+  districtsTable,
+  listingReportsTable,
+} from "@workspace/db";
 import {
   CreateJobBody,
   GetJobParams,
@@ -23,6 +29,8 @@ import {
   authorizePinMutation,
   hashPin,
   isAdminAuthenticated,
+  releaseDailyPublishSlot,
+  reserveDailyPublishSlot,
 } from "../lib/security";
 
 const router: IRouter = Router();
@@ -164,15 +172,48 @@ router.post("/jobs", async (req, res): Promise<void> => {
     return;
   }
 
-  const { pin, ...jobFields } = parsed.data;
-  const [inserted] = await db
-    .insert(jobsTable)
-    .values({
-      ...jobFields,
-      pinHash: await hashPin(pin),
-      isHidden: false,
-    })
-    .returning();
+  const { pin, honeypot, ...jobFields } = parsed.data;
+  if (honeypot?.trim()) {
+    req.log.warn("Rejected job publication with a filled honeypot");
+    res.status(400).json({ error: "تعذّر إتمام النشر. تحقق من البيانات." });
+    return;
+  }
+
+  const [district] = await db
+    .select({ id: districtsTable.id })
+    .from(districtsTable)
+    .where(eq(districtsTable.id, jobFields.districtId));
+  if (!district) {
+    res.status(400).json({ error: "المنطقة المحددة غير موجودة." });
+    return;
+  }
+
+  const reservation = await reserveDailyPublishSlot(req, 5);
+  if (!reservation.identityHash) {
+    res.status(503).json({ error: "إعدادات الحماية غير مكتملة." });
+    return;
+  }
+  if (!reservation.allowed) {
+    res.status(429).json({
+      error: "وصلت إلى الحد اليومي لنشر الإعلانات (5 إعلانات). حاول مجدداً غداً.",
+    });
+    return;
+  }
+
+  let inserted: typeof jobsTable.$inferSelect;
+  try {
+    [inserted] = await db
+      .insert(jobsTable)
+      .values({
+        ...jobFields,
+        pinHash: await hashPin(pin),
+        isHidden: false,
+      })
+      .returning();
+  } catch (error) {
+    await releaseDailyPublishSlot(reservation.identityHash, reservation.utcDay);
+    throw error;
+  }
 
   const [job] = await buildJobSelect().where(eq(jobsTable.id, inserted.id));
 
@@ -242,10 +283,29 @@ router.delete("/jobs/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [deleted] = await db
-    .delete(jobsTable)
-    .where(eq(jobsTable.id, params.data.id))
-    .returning();
+  const deleted = await db.transaction(async (tx) => {
+    const [removed] = await tx
+      .delete(jobsTable)
+      .where(eq(jobsTable.id, params.data.id))
+      .returning({ id: jobsTable.id });
+    if (removed) {
+      await tx
+        .update(listingReportsTable)
+        .set({
+          status: "deleted",
+          decision: "owner_delete",
+          reviewedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(listingReportsTable.listingType, "job"),
+            eq(listingReportsTable.listingId, params.data.id),
+            eq(listingReportsTable.status, "pending"),
+          ),
+        );
+    }
+    return removed;
+  });
 
   if (!deleted) {
     res.status(404).json({ error: "Job not found" });

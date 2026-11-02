@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { ListingSafetyNotice } from "@/components/listing-safety-notice";
 import { ArrowRight, BriefcaseBusiness, CalendarDays, Check, ChevronRight, FileText, LockKeyhole, MapPin, Pencil, Phone, ShieldCheck, Trash2, X } from "lucide-react";
 
 const fieldClass = "w-full rounded-xl border border-input bg-card px-4 py-3 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15";
@@ -217,6 +218,7 @@ export default function JobDetail() {
               </div>
             )}
           </article>
+          <ListingSafetyNotice listingType="job" listingId={job.id} />
           <div className="mt-6 flex items-center justify-between px-1 text-xs text-muted-foreground"><span>وظائف سوريا — فرص أقرب إليك</span><button type="button" className="font-semibold text-primary underline-offset-4 hover:underline" onClick={() => setLocation("/jobs")} data-testid="link-more-jobs">استكشف فرصاً أخرى <ArrowRight className="mr-1 inline h-3 w-3 rotate-180" /></button></div>
         </main>
       </div>

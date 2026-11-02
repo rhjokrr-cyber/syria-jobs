@@ -6,6 +6,7 @@ import type { Job } from "@workspace/api-client-react";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
+import { ListingSafetyNotice } from "@/components/listing-safety-notice";
 
 export function JobCard({ job, index = 0 }: { job: Job, index?: number }) {
   return (
@@ -14,8 +15,8 @@ export function JobCard({ job, index = 0 }: { job: Job, index?: number }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: index * 0.1 }}
     >
-      <Link href={`/jobs/${job.id}`} className="block h-full">
-        <Card className="h-full flex flex-col hover:border-primary/50 transition-all duration-300 hover:shadow-md group">
+      <Link href={`/jobs/${job.id}`} className="block">
+        <Card className="flex flex-col hover:border-primary/50 transition-all duration-300 hover:shadow-md group">
           <CardHeader className="pb-3">
             <div className="flex justify-between items-start gap-4">
               <div>
@@ -60,6 +61,7 @@ export function JobCard({ job, index = 0 }: { job: Job, index?: number }) {
           </CardFooter>
         </Card>
       </Link>
+      <ListingSafetyNotice listingType="job" listingId={job.id} />
     </motion.div>
   );
 }

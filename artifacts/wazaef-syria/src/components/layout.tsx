@@ -49,7 +49,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </footer>
       
       {/* Mobile Sticky FAB for adding a job */}
-      <div className="sm:hidden fixed bottom-6 right-6 z-50">
+      <div className="sm:hidden fixed bottom-6 left-6 z-50">
         <button type="button" data-testid="button-add-listing-mobile" aria-label="إضافة إعلان" onClick={() => setChooserOpen(true)} className="flex items-center justify-center w-14 h-14 bg-primary text-primary-foreground rounded-full shadow-lg hover:bg-primary/90 transition-transform active:scale-95">
           <PlusCircle size={24} />
         </button>

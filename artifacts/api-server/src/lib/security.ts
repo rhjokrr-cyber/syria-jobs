@@ -241,6 +241,111 @@ export function getRequestIdentity(request: Request): string {
   return request.ip || request.socket.remoteAddress || "unknown";
 }
 
+export function hashClientIdentity(
+  request: Request,
+  scope: string,
+): string | null {
+  const secret = getSessionSecret();
+  if (!secret) {
+    return null;
+  }
+
+  const userAgent = request.get("user-agent")?.slice(0, 512) ?? "";
+  return createHmac("sha256", secret)
+    .update(`${scope}\0${getRequestIdentity(request)}\0${userAgent}`)
+    .digest("hex");
+}
+
+export function hashReportDeviceIdentity(
+  request: Request,
+  response: Response,
+): string | null {
+  const secret = getSessionSecret();
+  if (!secret) {
+    return null;
+  }
+
+  const cookieName = "listing_report_device";
+  let deviceId = request.signedCookies?.[cookieName];
+  if (typeof deviceId !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(deviceId)) {
+    const userAgent = request.get("user-agent")?.slice(0, 512) ?? "";
+    deviceId = createHmac("sha256", secret)
+      .update(
+        `listing-report-device-seed\0${getRequestIdentity(request)}\0${userAgent}`,
+      )
+      .digest("base64url");
+    response.cookie(cookieName, deviceId, {
+      signed: true,
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      path: "/api",
+      maxAge: 365 * 24 * 60 * 60 * 1000,
+    });
+  }
+
+  return createHmac("sha256", secret)
+    .update(`listing-report\0device\0${deviceId}`)
+    .digest("hex");
+}
+
+export type DailyPublishReservation = {
+  identityHash: string | null;
+  utcDay: string;
+  allowed: boolean;
+};
+
+export async function reserveDailyPublishSlot(
+  request: Request,
+  dailyLimit: number,
+): Promise<DailyPublishReservation> {
+  const identityHash = hashClientIdentity(request, "daily-publish");
+  const utcDay = new Date().toISOString().slice(0, 10);
+  if (!identityHash) {
+    return { identityHash: null, utcDay, allowed: false };
+  }
+
+  const current = await pool.query<{ publish_count: number }>(
+    `SELECT publish_count
+     FROM daily_publish_limits
+     WHERE identity_hash = $1 AND utc_day = $2::date`,
+    [identityHash, utcDay],
+  );
+  if ((current.rows[0]?.publish_count ?? 0) >= dailyLimit) {
+    return { identityHash, utcDay, allowed: false };
+  }
+
+  const reservation = await pool.query<{ publish_count: number }>(
+    `INSERT INTO daily_publish_limits
+       (identity_hash, utc_day, publish_count, updated_at)
+     VALUES ($1, $2::date, 1, NOW())
+     ON CONFLICT (identity_hash, utc_day) DO UPDATE SET
+       publish_count = daily_publish_limits.publish_count + 1,
+       updated_at = NOW()
+     WHERE daily_publish_limits.publish_count < $3
+     RETURNING publish_count`,
+    [identityHash, utcDay, dailyLimit],
+  );
+
+  return {
+    identityHash,
+    utcDay,
+    allowed: reservation.rows.length > 0,
+  };
+}
+
+export async function releaseDailyPublishSlot(
+  identityHash: string,
+  utcDay: string,
+): Promise<void> {
+  await pool.query(
+    `UPDATE daily_publish_limits
+     SET publish_count = GREATEST(publish_count - 1, 0), updated_at = NOW()
+     WHERE identity_hash = $1 AND utc_day = $2::date`,
+    [identityHash, utcDay],
+  );
+}
+
 function sendRateLimitResponse(
   response: Response,
   retryAfterSeconds: number,

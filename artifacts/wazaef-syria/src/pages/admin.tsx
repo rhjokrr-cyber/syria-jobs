@@ -7,6 +7,7 @@ import {
   getGetJobStatsQueryKey,
   getListAdminJobsQueryKey,
   getListAdminJobSeekersQueryKey,
+  getListAdminReportsQueryKey,
   getListJobsQueryKey,
   getListJobSeekersQueryKey,
   getListRecentJobsQueryKey,
@@ -16,19 +17,21 @@ import {
   useGetAdminSession,
   useListAdminJobs,
   useListAdminJobSeekers,
+  useListAdminReports,
   useListProvinces,
   useDeleteJobSeeker,
   useSetJobSeekerVisibility,
   useSetJobVisibility,
   useUpdateJobSeeker,
   useUpdateJob,
+  useReviewAdminReport,
 } from "@workspace/api-client-react";
 import type { Job, JobUpdate, JobSeeker, JobSeekerUpdate, JobSeekerUpdateContactMethod, JobSeekerUpdateDesiredJobType } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Archive, Check, Eye, EyeOff, KeyRound, LogOut, Pencil, Search, ShieldCheck, Trash2, X } from "lucide-react";
+import { Archive, Check, Eye, EyeOff, Flag, KeyRound, LogOut, Pencil, Search, ShieldCheck, Trash2, X } from "lucide-react";
 
 const fieldClass = "w-full rounded-xl border border-input bg-card px-4 py-3 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15";
 const labelClass = "mb-2 block text-sm font-bold";
@@ -39,6 +42,7 @@ export default function Admin() {
   const authenticated = sessionQuery.data?.authenticated === true;
   const jobsQuery = useListAdminJobs({ query: { queryKey: getListAdminJobsQueryKey(), enabled: authenticated } });
   const seekersQuery = useListAdminJobSeekers({ query: { queryKey: getListAdminJobSeekersQueryKey(), enabled: authenticated } });
+  const reportsQuery = useListAdminReports({ query: { queryKey: getListAdminReportsQueryKey(), enabled: authenticated } });
   const provincesQuery = useListProvinces();
   const login = useAdminLogin();
   const logout = useAdminLogout();
@@ -48,6 +52,7 @@ export default function Admin() {
   const updateSeeker = useUpdateJobSeeker();
   const deleteSeeker = useDeleteJobSeeker();
   const setSeekerVisibility = useSetJobSeekerVisibility();
+  const reviewReport = useReviewAdminReport();
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
   const [search, setSearch] = useState("");
@@ -55,6 +60,8 @@ export default function Admin() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [actionError, setActionError] = useState("");
+  const [adminView, setAdminView] = useState<"jobs" | "seekers" | "reports">("jobs");
+  const [deletingReport, setDeletingReport] = useState<string | null>(null);
   const [draft, setDraft] = useState({ title: "", description: "", contact: "", provinceId: "", districtId: "", salary: "", jobType: "" });
   const [seekerEdit, setSeekerEdit] = useState<number | null>(null);
   const [seekerDelete, setSeekerDelete] = useState<number | null>(null);
@@ -186,6 +193,30 @@ export default function Admin() {
     }
   };
 
+  const resolveReport = async (
+    listingType: "job" | "job_seeker",
+    listingId: number,
+    action: "restore" | "delete",
+  ) => {
+    try {
+      await reviewReport.mutateAsync({
+        listingType,
+        listingId,
+        data: { action },
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getListAdminReportsQueryKey() }),
+        ...(listingType === "job"
+          ? [refreshListingQueries(listingId)]
+          : [refreshSeekerQueries(listingId)]),
+      ]);
+      setDeletingReport(null);
+      setActionError("");
+    } catch {
+      setActionError("تعذّرت مراجعة البلاغ. أعد المحاولة.");
+    }
+  };
+
   if (sessionQuery.isLoading) {
     return <Layout><div dir="rtl" className="mx-auto max-w-6xl space-y-5 px-4 py-12"><Skeleton className="h-10 w-1/3" /><Skeleton className="h-64 w-full rounded-2xl" /><Skeleton className="h-40 w-full rounded-2xl" /></div></Layout>;
   }
@@ -233,6 +264,13 @@ export default function Admin() {
             <Button variant="outline" className="rounded-xl" onClick={signOut} disabled={logout.isPending} data-testid="button-admin-logout"><LogOut size={16} className="ml-2" />{logout.isPending ? "جارٍ الخروج…" : "تسجيل الخروج"}</Button>
           </header>
 
+          <nav className="mb-6 flex flex-wrap gap-2" aria-label="أقسام الإدارة">
+            <Button type="button" variant={adminView === "jobs" ? "default" : "outline"} onClick={() => setAdminView("jobs")} aria-pressed={adminView === "jobs"}>الوظائف</Button>
+            <Button type="button" variant={adminView === "seekers" ? "default" : "outline"} onClick={() => setAdminView("seekers")} aria-pressed={adminView === "seekers"}>الباحثون عن عمل</Button>
+            <Button type="button" variant={adminView === "reports" ? "default" : "outline"} onClick={() => setAdminView("reports")} aria-pressed={adminView === "reports"} data-testid="tab-admin-reports"><Flag size={15} className="ml-2"/>البلاغات <span className="mr-2 rounded-full bg-background/20 px-2 py-0.5 text-xs">{reportsQuery.data?.total ?? 0}</span></Button>
+          </nav>
+
+          <div className={adminView === "reports" ? "hidden" : "space-y-8"}>
           <section className="mb-6 grid gap-4 sm:grid-cols-[1fr_auto]">
             <div className="flex items-center gap-4 rounded-2xl border border-border bg-card p-5">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary"><Archive size={22} /></div>
@@ -241,7 +279,7 @@ export default function Admin() {
             <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-5 py-4 text-sm text-muted-foreground"><Eye size={17} className="text-primary" /><span>{jobs.filter((job) => !job.isHidden).length} ظاهر</span><span className="h-4 w-px bg-border" /><EyeOff size={17} /><span>{jobs.filter((job) => job.isHidden).length} مخفي</span></div>
           </section>
 
-          <section className="overflow-hidden rounded-[1.5rem] border border-border bg-card">
+          <section className={`overflow-hidden rounded-[1.5rem] border border-border bg-card ${adminView === "jobs" ? "block" : "hidden"}`}>
             <div className="flex flex-col gap-4 border-b border-border p-4 md:flex-row md:items-center md:justify-between md:px-6">
               <div>
                 <h2 className="font-bold">جميع الإعلانات</h2>
@@ -301,7 +339,7 @@ export default function Admin() {
               </div>
             )}
           </section>
-          <section className="mt-8 overflow-hidden rounded-[1.5rem] border border-border bg-card" data-testid="section-admin-job-seekers">
+          <section className={`overflow-hidden rounded-[1.5rem] border border-border bg-card ${adminView === "seekers" ? "block" : "hidden"}`} data-testid="section-admin-job-seekers">
             <header className="flex flex-col justify-between gap-3 border-b border-border p-5 sm:flex-row sm:items-center md:px-6"><div><h2 className="font-bold">ملفات الباحثين عن عمل</h2><p className="mt-1 text-xs text-muted-foreground">إدارة الملفات العامة وحالة ظهورها.</p></div><Badge variant="secondary">{seekers.length} ملف</Badge></header>
             {seekersQuery.isLoading ? <div className="space-y-3 p-5">{[1,2,3].map(i=><Skeleton key={i} className="h-20 rounded-xl"/>)}</div> : seekersQuery.isError ? <div className="p-8 text-center"><p className="font-bold">تعذّر تحميل ملفات الباحثين</p><Button variant="outline" className="mt-3" onClick={()=>seekersQuery.refetch()} data-testid="button-retry-admin-seekers">إعادة المحاولة</Button></div> : seekers.length===0 ? <div className="p-10 text-center text-sm text-muted-foreground">لا توجد ملفات باحثين بعد.</div> : <div className="divide-y divide-border">
               {seekers.map(seeker=><article key={seeker.id} data-testid={`row-admin-seeker-${seeker.id}`} className={`p-4 md:px-6 ${seeker.isHidden?"bg-muted/30":""}`}>
@@ -320,6 +358,37 @@ export default function Admin() {
               </article>)}
             </div>}
           </section>
+          </div>
+
+          {adminView === "reports" && <section className="overflow-hidden rounded-[1.5rem] border border-border bg-card" data-testid="section-admin-reports">
+            <header className="flex flex-col justify-between gap-2 border-b border-border p-5 sm:flex-row sm:items-center md:px-6">
+              <div><h2 className="font-bold">البلاغات الواردة</h2><p className="mt-1 text-xs text-muted-foreground">الإعلانات التي وصلت بلاغاتها إلى حد الإخفاء، أو ما زالت بانتظار المراجعة.</p></div>
+              <Badge variant="secondary">{reportsQuery.data?.total ?? 0} إعلان بانتظار المراجعة</Badge>
+            </header>
+            {actionError && <div role="alert" className="mx-4 mt-4 rounded-xl bg-destructive/5 px-4 py-3 text-sm font-semibold text-destructive md:mx-6">{actionError}</div>}
+            {reportsQuery.isLoading ? <div className="space-y-3 p-5">{[1,2,3].map(item=><Skeleton key={item} className="h-32 rounded-xl"/>)}</div>
+              : reportsQuery.isError ? <div className="p-10 text-center"><p className="font-bold">تعذّر تحميل البلاغات</p><Button className="mt-4" variant="outline" onClick={()=>reportsQuery.refetch()}>إعادة المحاولة</Button></div>
+              : !reportsQuery.data?.reports.length ? <div className="p-12 text-center text-sm text-muted-foreground"><Flag className="mx-auto mb-3 text-primary" size={24}/>لا توجد بلاغات بانتظار المراجعة.</div>
+              : <div className="divide-y divide-border">{reportsQuery.data.reports.map((report) => {
+                const key = `${report.listingType}:${report.listingId}`;
+                const reasonLabels: Record<string, string> = { fraud: "احتيال", money_request: "طلب مال", abusive_content: "محتوى مسيء", incorrect_information: "معلومات خاطئة", duplicate: "مكرر" };
+                return <article key={key} data-testid={`row-admin-report-${key}`} className="p-4 md:p-6">
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">{report.listingTitle}</h3><Badge variant="outline">{report.listingType === "job" ? "وظيفة" : "باحث عن عمل"}</Badge><Badge variant={report.isHidden ? "destructive" : "secondary"}>{report.isHidden ? "مخفي" : "ظاهر"}</Badge></div>
+                      <p className="mt-2 text-xs text-muted-foreground">{report.provinceName && report.districtName ? `${report.provinceName}، ${report.districtName} · ` : ""}الإعلان #{report.listingId} · {report.totalReports} بلاغات</p>
+                      {!report.targetExists && <p className="mt-2 text-sm font-semibold text-amber-700">الإعلان محذوف مسبقاً؛ يمكنك إغلاق البلاغات من القائمة.</p>}
+                      <ul className="mt-3 flex flex-wrap gap-2">{report.reports.map(item=><li key={item.id} className="rounded-lg bg-secondary px-3 py-1.5 text-xs">{reasonLabels[item.reason] ?? item.reason} · {new Intl.DateTimeFormat("ar-SY",{dateStyle:"medium",timeStyle:"short"}).format(new Date(item.createdAt))}</li>)}</ul>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {report.targetExists && <Button variant="outline" size="sm" className="rounded-lg" disabled={reviewReport.isPending} onClick={()=>resolveReport(report.listingType,report.listingId,"restore")} data-testid={`button-admin-restore-report-${key}`}><Eye size={14} className="ml-1.5"/>إعادة الإعلان وإغلاق البلاغات</Button>}
+                      {deletingReport === key ? <><Button variant="outline" size="sm" onClick={()=>setDeletingReport(null)}>إلغاء</Button><Button variant="destructive" size="sm" disabled={reviewReport.isPending} onClick={()=>resolveReport(report.listingType,report.listingId,"delete")} data-testid={`button-admin-confirm-report-delete-${key}`}>{report.targetExists ? "تأكيد حذف الإعلان" : "إغلاق البلاغات"}</Button></>
+                        : <Button variant="ghost" size="sm" className="rounded-lg text-destructive hover:bg-destructive/5 hover:text-destructive" onClick={()=>setDeletingReport(key)} data-testid={`button-admin-delete-report-${key}`}><Trash2 size={14} className="ml-1.5"/>{report.targetExists ? "حذف الإعلان" : "إغلاق البلاغات"}</Button>}
+                    </div>
+                  </div>
+                </article>;
+              })}</div>}
+          </section>}
           <p className="mt-5 flex items-center justify-center gap-2 text-xs text-muted-foreground"><ShieldCheck size={14} /> لوحة الإدارة متاحة بجلسة آمنة من الخادم فقط.</p>
         </div>
       </main>

@@ -31,6 +31,7 @@ export default function PostJob() {
   const [salary, setSalary] = useState("");
   const [jobType, setJobType] = useState("");
   const [pin, setPin] = useState("");
+  const [honeypot, setHoneypot] = useState("");
   const [formError, setFormError] = useState("");
 
   const selectedProvince = provincesQuery.data?.find((province) => province.id === Number(provinceId));
@@ -55,6 +56,7 @@ export default function PostJob() {
           salary: salary.trim() || null,
           jobType: jobType || null,
           pin,
+          honeypot,
         },
       });
       await Promise.all([
@@ -65,8 +67,13 @@ export default function PostJob() {
       ]);
       toast({ title: "تم نشر الفرصة", description: "أصبحت الوظيفة متاحة للباحثين عن عمل." });
       setLocation(`/jobs/${job.id}`);
-    } catch {
-      setFormError("تعذّر نشر الوظيفة الآن. تحقق من اتصالك ثم حاول مرة أخرى.");
+    } catch (error) {
+      const status = typeof error === "object" && error !== null && "status" in error
+        ? Number((error as { status?: unknown }).status)
+        : undefined;
+      setFormError(status === 429
+        ? "وصلت إلى الحد اليومي لنشر الإعلانات (5 إعلانات). حاول مجدداً غداً."
+        : "تعذّر نشر الوظيفة الآن. تحقق من اتصالك ثم حاول مرة أخرى.");
     }
   };
 
@@ -97,6 +104,10 @@ export default function PostJob() {
             </div>
 
             <form onSubmit={submit} className="space-y-7 p-5 md:p-9">
+              <div className="absolute left-[-10000px] top-auto h-px w-px overflow-hidden" aria-hidden="true">
+                <label htmlFor="job-website">اترك هذا الحقل فارغاً</label>
+                <input id="job-website" name="honeypot" value={honeypot} onChange={(event) => setHoneypot(event.target.value)} tabIndex={-1} autoComplete="off" />
+              </div>
               <div>
                 <div className="mb-5 flex items-center justify-between border-b border-border pb-3">
                   <h2 className="text-lg font-bold">تفاصيل الفرصة</h2>

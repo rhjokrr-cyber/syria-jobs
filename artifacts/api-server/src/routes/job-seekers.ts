@@ -1,6 +1,12 @@
 import { and, count, desc, eq, ilike } from "drizzle-orm";
 import { Router, type IRouter } from "express";
-import { db, districtsTable, jobSeekersTable, provincesTable } from "@workspace/db";
+import {
+  db,
+  districtsTable,
+  jobSeekersTable,
+  listingReportsTable,
+  provincesTable,
+} from "@workspace/db";
 import {
   CreateJobSeekerBody,
   DeleteJobSeekerBody,
@@ -20,6 +26,8 @@ import {
   authorizePinMutation,
   hashPin,
   isAdminAuthenticated,
+  releaseDailyPublishSlot,
+  reserveDailyPublishSlot,
 } from "../lib/security";
 
 const router: IRouter = Router();
@@ -108,26 +116,52 @@ router.post("/job-seekers", async (req, res): Promise<void> => {
     return;
   }
 
+  const { pin, honeypot, ...profileFields } = parsed.data;
+  if (honeypot?.trim()) {
+    req.log.warn("Rejected job seeker publication with a filled honeypot");
+    res.status(400).json({ error: "تعذّر إتمام النشر. تحقق من البيانات." });
+    return;
+  }
+
   const [district] = await db
     .select({ id: districtsTable.id })
     .from(districtsTable)
-    .where(eq(districtsTable.id, parsed.data.districtId));
+    .where(eq(districtsTable.id, profileFields.districtId));
   if (!district) {
     res.status(400).json({ error: "المنطقة المحددة غير موجودة." });
     return;
   }
 
-  const { pin, ...profileFields } = parsed.data;
-  const [inserted] = await db
-    .insert(jobSeekersTable)
-    .values({
-      ...profileFields,
-      pinHash: await hashPin(pin),
-      isHidden: false,
-    })
-    .returning({ id: jobSeekersTable.id });
+  const reservation = await reserveDailyPublishSlot(req, 5);
+  if (!reservation.identityHash) {
+    res.status(503).json({ error: "إعدادات الحماية غير مكتملة." });
+    return;
+  }
+  if (!reservation.allowed) {
+    res.status(429).json({
+      error: "وصلت إلى الحد اليومي لنشر الإعلانات (5 إعلانات). حاول مجدداً غداً.",
+    });
+    return;
+  }
+
+  let insertedId: number;
+  try {
+    const [inserted] = await db
+      .insert(jobSeekersTable)
+      .values({
+        ...profileFields,
+        pinHash: await hashPin(pin),
+        isHidden: false,
+      })
+      .returning({ id: jobSeekersTable.id });
+    insertedId = inserted.id;
+  } catch (error) {
+    await releaseDailyPublishSlot(reservation.identityHash, reservation.utcDay);
+    throw error;
+  }
+
   const [jobSeeker] = await buildJobSeekerSelect().where(
-    eq(jobSeekersTable.id, inserted.id),
+    eq(jobSeekersTable.id, insertedId),
   );
 
   res.status(201).json(GetJobSeekerResponse.parse(jobSeeker));
@@ -246,7 +280,23 @@ router.delete("/job-seekers/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  await db.delete(jobSeekersTable).where(eq(jobSeekersTable.id, params.data.id));
+  await db.transaction(async (tx) => {
+    await tx.delete(jobSeekersTable).where(eq(jobSeekersTable.id, params.data.id));
+    await tx
+      .update(listingReportsTable)
+      .set({
+        status: "deleted",
+        decision: "owner_delete",
+        reviewedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(listingReportsTable.listingType, "job_seeker"),
+          eq(listingReportsTable.listingId, params.data.id),
+          eq(listingReportsTable.status, "pending"),
+        ),
+      );
+  });
   res.sendStatus(204);
 });
 
