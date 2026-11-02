@@ -5,6 +5,7 @@
  * وظائف سوريا API
  * OpenAPI spec version: 0.1.0
  */
+import type { ListingCategory } from "./listingCategory";
 
 export interface Job {
   id: number;
@@ -17,6 +18,9 @@ export interface Job {
   districtName: string;
   salary?: string | null;
   jobType?: string | null;
+  whatsappNumber: string | null;
+  category: ListingCategory | null;
   createdAt: Date;
+  expiresAt: Date;
   isHidden: boolean;
 }

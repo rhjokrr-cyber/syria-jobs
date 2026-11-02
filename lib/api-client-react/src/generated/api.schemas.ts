@@ -5,6 +5,22 @@
  * وظائف سوريا API
  * OpenAPI spec version: 0.1.0
  */
+export type ListingCategory =
+  (typeof ListingCategory)[keyof typeof ListingCategory];
+
+export const ListingCategory = {
+  مبيعات: "مبيعات",
+  محاسبة: "محاسبة",
+  مطاعم_وضيافة: "مطاعم وضيافة",
+  حرف_وعمال: "حرف وعمال",
+  تقنية: "تقنية",
+  تعليم: "تعليم",
+  صحة: "صحة",
+  نقل_وتوصيل: "نقل وتوصيل",
+  إدارة: "إدارة",
+  أخرى: "أخرى",
+} as const;
+
 export interface HealthStatus {
   status: string;
 }
@@ -32,7 +48,10 @@ export interface Job {
   districtName: string;
   salary?: string | null;
   jobType?: string | null;
+  whatsappNumber: string | null;
+  category: ListingCategory | null;
   createdAt: string;
+  expiresAt: string;
   isHidden: boolean;
 }
 
@@ -43,6 +62,12 @@ export interface JobInput {
   districtId: number;
   salary?: string | null;
   jobType?: string | null;
+  /**
+   * Syrian mobile number in local or international format
+   * @pattern ^(09[0-9]{8}|\+?9639[0-9]{8})$
+   */
+  whatsappNumber: string;
+  category?: ListingCategory | null;
   /**
    * Four-digit management PIN; never returned by the API
    * @pattern ^\d{4}$
@@ -67,6 +92,12 @@ export interface JobUpdate {
   salary: string | null;
   /** @nullable */
   jobType: string | null;
+  /**
+   * @nullable
+   * @pattern ^(09[0-9]{8}|\+?9639[0-9]{8})$
+   */
+  whatsappNumber?: string | null;
+  category?: ListingCategory | null;
   /**
    * Required for non-administrator requests
    * @pattern ^\d{4}$
@@ -132,7 +163,9 @@ export interface JobSeeker {
   desiredJobType: string | null;
   contactMethod: JobSeekerContactMethod;
   contact: string;
+  category: ListingCategory | null;
   createdAt: string;
+  expiresAt: string;
   isHidden: boolean;
 }
 
@@ -190,6 +223,7 @@ export interface JobSeekerInput {
    * @maxLength 50
    */
   contact: string;
+  category?: ListingCategory | null;
   /** @pattern ^\d{4}$ */
   pin: string;
   /**
@@ -253,6 +287,7 @@ export interface JobSeekerUpdate {
    * @maxLength 50
    */
   contact: string;
+  category?: ListingCategory | null;
   /** @pattern ^\d{4}$ */
   pin?: string;
 }
@@ -272,6 +307,24 @@ export const ListingType = {
   job: "job",
   job_seeker: "job_seeker",
 } as const;
+
+export interface MyListing {
+  listingType: ListingType;
+  id: number;
+  title: string;
+  /** @nullable */
+  subtitle: string | null;
+  provinceName: string;
+  districtName: string;
+  category: ListingCategory | null;
+  createdAt: string;
+  expiresAt: string;
+  isHidden: boolean;
+}
+
+export interface MyListingsResponse {
+  listings: MyListing[];
+}
 
 export type ListingReportReason =
   (typeof ListingReportReason)[keyof typeof ListingReportReason];
@@ -360,6 +413,7 @@ export type ListJobsParams = {
    * Search job title, description, or job type
    */
   profession?: string;
+  category?: ListingCategory;
   limit?: number;
   offset?: number;
 };
@@ -372,6 +426,7 @@ export type ListJobSeekersParams = {
   profession?: string;
   province?: string;
   district?: string;
+  category?: ListingCategory;
   limit?: number;
   offset?: number;
 };

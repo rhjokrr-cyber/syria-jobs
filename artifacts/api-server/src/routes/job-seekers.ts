@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike } from "drizzle-orm";
+import { and, count, desc, eq, gt, ilike } from "drizzle-orm";
 import { Router, type IRouter } from "express";
 import {
   db,
@@ -21,14 +21,22 @@ import {
   UpdateJobSeekerBody,
   UpdateJobSeekerParams,
   UpdateJobSeekerResponse,
+  RenewJobSeekerBody,
+  RenewJobSeekerParams,
+  RenewJobSeekerResponse,
 } from "@workspace/api-zod";
 import {
   authorizePinMutation,
+  getListingOwnerHash,
   hashPin,
   isAdminAuthenticated,
   releaseDailyPublishSlot,
   reserveDailyPublishSlot,
 } from "../lib/security";
+import {
+  getListingExpiryDate,
+  normalizeSyrianMobileNumber,
+} from "../lib/syrian-phone";
 
 const router: IRouter = Router();
 const JOB_SEEKER_PIN_SCOPE = "job-seeker-pin";
@@ -49,7 +57,9 @@ function buildJobSeekerSelect() {
       desiredJobType: jobSeekersTable.desiredJobType,
       contactMethod: jobSeekersTable.contactMethod,
       contact: jobSeekersTable.contact,
+      category: jobSeekersTable.category,
       createdAt: jobSeekersTable.createdAt,
+      expiresAt: jobSeekersTable.expiresAt,
       isHidden: jobSeekersTable.isHidden,
     })
     .from(jobSeekersTable)
@@ -70,8 +80,11 @@ router.get("/job-seekers", async (req, res): Promise<void> => {
     return;
   }
 
-  const conditions = [eq(jobSeekersTable.isHidden, false)];
-  const { profession, province, district, limit, offset } = parsed.data;
+  const conditions = [
+    eq(jobSeekersTable.isHidden, false),
+    gt(jobSeekersTable.expiresAt, new Date()),
+  ];
+  const { profession, province, district, category, limit, offset } = parsed.data;
   if (profession?.trim()) {
     conditions.push(ilike(jobSeekersTable.profession, `%${profession.trim()}%`));
   }
@@ -80,6 +93,9 @@ router.get("/job-seekers", async (req, res): Promise<void> => {
   }
   if (district?.trim()) {
     conditions.push(ilike(districtsTable.name, `%${district.trim()}%`));
+  }
+  if (category) {
+    conditions.push(eq(jobSeekersTable.category, category));
   }
 
   const jobSeekers = await buildJobSeekerSelect()
@@ -132,6 +148,15 @@ router.post("/job-seekers", async (req, res): Promise<void> => {
     return;
   }
 
+  if (profileFields.contactMethod === "whatsapp") {
+    const normalizedContact = normalizeSyrianMobileNumber(profileFields.contact);
+    if (!normalizedContact) {
+      res.status(400).json({ error: "أدخل رقم واتساب سورياً صحيحاً." });
+      return;
+    }
+    profileFields.contact = normalizedContact;
+  }
+
   const reservation = await reserveDailyPublishSlot(req, 5);
   if (!reservation.identityHash) {
     res.status(503).json({ error: "إعدادات الحماية غير مكتملة." });
@@ -143,6 +168,12 @@ router.post("/job-seekers", async (req, res): Promise<void> => {
     });
     return;
   }
+  const ownerHash = getListingOwnerHash(req, res);
+  if (!ownerHash) {
+    await releaseDailyPublishSlot(reservation.identityHash, reservation.utcDay);
+    res.status(503).json({ error: "إعدادات الحماية غير مكتملة." });
+    return;
+  }
 
   let insertedId: number;
   try {
@@ -150,6 +181,8 @@ router.post("/job-seekers", async (req, res): Promise<void> => {
       .insert(jobSeekersTable)
       .values({
         ...profileFields,
+        ownerHash,
+        expiresAt: getListingExpiryDate(),
         pinHash: await hashPin(pin),
         isHidden: false,
       })
@@ -183,6 +216,7 @@ router.get("/job-seekers/:id", async (req, res): Promise<void> => {
         : and(
             eq(jobSeekersTable.id, params.data.id),
             eq(jobSeekersTable.isHidden, false),
+            gt(jobSeekersTable.expiresAt, new Date()),
           ),
     );
   if (!jobSeeker) {
@@ -192,6 +226,60 @@ router.get("/job-seekers/:id", async (req, res): Promise<void> => {
 
   res.json(GetJobSeekerResponse.parse(jobSeeker));
 });
+
+router.patch(
+  "/job-seekers/:id/renew",
+  async (req, res): Promise<void> => {
+    const params = RenewJobSeekerParams.safeParse({ id: req.params.id });
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+
+    const parsed = RenewJobSeekerBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+
+    const [existing] = await db
+      .select({ pinHash: jobSeekersTable.pinHash })
+      .from(jobSeekersTable)
+      .where(eq(jobSeekersTable.id, params.data.id));
+    if (!existing) {
+      res.status(404).json({ error: "الملف غير موجود." });
+      return;
+    }
+
+    if (
+      !(await authorizePinMutation(
+        req,
+        res,
+        JOB_SEEKER_PIN_SCOPE,
+        params.data.id,
+        existing.pinHash,
+        parsed.data.pin,
+      ))
+    ) {
+      return;
+    }
+
+    const [updated] = await db
+      .update(jobSeekersTable)
+      .set({ expiresAt: getListingExpiryDate() })
+      .where(eq(jobSeekersTable.id, params.data.id))
+      .returning({ id: jobSeekersTable.id });
+    if (!updated) {
+      res.status(404).json({ error: "الملف غير موجود." });
+      return;
+    }
+
+    const [jobSeeker] = await buildJobSeekerSelect().where(
+      eq(jobSeekersTable.id, updated.id),
+    );
+    res.json(RenewJobSeekerResponse.parse(jobSeeker));
+  },
+);
 
 router.patch("/job-seekers/:id", async (req, res): Promise<void> => {
   const params = UpdateJobSeekerParams.safeParse({ id: req.params.id });
@@ -229,6 +317,14 @@ router.patch("/job-seekers/:id", async (req, res): Promise<void> => {
   }
 
   const { pin: _pin, ...profileFields } = parsed.data;
+  if (profileFields.contactMethod === "whatsapp") {
+    const normalizedContact = normalizeSyrianMobileNumber(profileFields.contact);
+    if (!normalizedContact) {
+      res.status(400).json({ error: "أدخل رقم واتساب سورياً صحيحاً." });
+      return;
+    }
+    profileFields.contact = normalizedContact;
+  }
   const [updated] = await db
     .update(jobSeekersTable)
     .set(profileFields)

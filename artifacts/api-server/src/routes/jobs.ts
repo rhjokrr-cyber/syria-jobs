@@ -24,14 +24,24 @@ import {
   ListJobsQueryParams,
   ListRecentJobsQueryParams,
 } from "@workspace/api-zod";
-import { and, eq, ilike, or, desc, count, sql } from "drizzle-orm";
+import { and, eq, gt, ilike, or, desc, count, sql } from "drizzle-orm";
 import {
   authorizePinMutation,
+  getListingOwnerHash,
   hashPin,
   isAdminAuthenticated,
   releaseDailyPublishSlot,
   reserveDailyPublishSlot,
 } from "../lib/security";
+import {
+  RenewJobBody,
+  RenewJobParams,
+  RenewJobResponse,
+} from "@workspace/api-zod";
+import {
+  getListingExpiryDate,
+  normalizeSyrianMobileNumber,
+} from "../lib/syrian-phone";
 
 const router: IRouter = Router();
 
@@ -42,13 +52,16 @@ function buildJobSelect() {
       title: jobsTable.title,
       description: jobsTable.description,
       contact: jobsTable.contact,
+      whatsappNumber: jobsTable.whatsappNumber,
       districtId: jobsTable.districtId,
       districtName: districtsTable.name,
       provinceId: provincesTable.id,
       provinceName: provincesTable.name,
       salary: jobsTable.salary,
       jobType: jobsTable.jobType,
+      category: jobsTable.category,
       createdAt: jobsTable.createdAt,
+      expiresAt: jobsTable.expiresAt,
       isHidden: jobsTable.isHidden,
     })
     .from(jobsTable)
@@ -60,7 +73,7 @@ router.get("/jobs/stats", async (req, res): Promise<void> => {
   const [totalJobsRow] = await db
     .select({ count: count() })
     .from(jobsTable)
-    .where(eq(jobsTable.isHidden, false));
+    .where(and(eq(jobsTable.isHidden, false), gt(jobsTable.expiresAt, new Date())));
   const [totalProvincesRow] = await db.select({ count: count() }).from(provincesTable);
 
   const oneWeekAgo = new Date();
@@ -71,6 +84,7 @@ router.get("/jobs/stats", async (req, res): Promise<void> => {
     .where(
       and(
         eq(jobsTable.isHidden, false),
+        gt(jobsTable.expiresAt, new Date()),
         sql`${jobsTable.createdAt} >= ${oneWeekAgo}`,
       ),
     );
@@ -83,7 +97,7 @@ router.get("/jobs/stats", async (req, res): Promise<void> => {
     .from(jobsTable)
     .innerJoin(districtsTable, eq(jobsTable.districtId, districtsTable.id))
     .innerJoin(provincesTable, eq(districtsTable.provinceId, provincesTable.id))
-    .where(eq(jobsTable.isHidden, false))
+    .where(and(eq(jobsTable.isHidden, false), gt(jobsTable.expiresAt, new Date())))
     .groupBy(provincesTable.name)
     .orderBy(desc(count()));
 
@@ -105,7 +119,7 @@ router.get("/jobs/recent", async (req, res): Promise<void> => {
   const limit = queryParams.success ? (queryParams.data.limit ?? 10) : 10;
 
   const jobs = await buildJobSelect()
-    .where(eq(jobsTable.isHidden, false))
+    .where(and(eq(jobsTable.isHidden, false), gt(jobsTable.expiresAt, new Date())))
     .orderBy(desc(jobsTable.createdAt))
     .limit(limit);
 
@@ -115,10 +129,13 @@ router.get("/jobs/recent", async (req, res): Promise<void> => {
 router.get("/jobs", async (req, res): Promise<void> => {
   const queryParams = ListJobsQueryParams.safeParse(req.query);
 
-  const conditions = [eq(jobsTable.isHidden, false)];
+  const conditions = [
+    eq(jobsTable.isHidden, false),
+    gt(jobsTable.expiresAt, new Date()),
+  ];
 
   if (queryParams.success) {
-    const { province, district, search, profession } = queryParams.data;
+    const { province, district, search, profession, category } = queryParams.data;
 
     if (province) {
       conditions.push(ilike(provincesTable.name, `%${province}%`));
@@ -142,6 +159,9 @@ router.get("/jobs", async (req, res): Promise<void> => {
           ilike(jobsTable.jobType, `%${profession}%`),
         )!,
       );
+    }
+    if (category) {
+      conditions.push(eq(jobsTable.category, category));
     }
   }
 
@@ -188,6 +208,12 @@ router.post("/jobs", async (req, res): Promise<void> => {
     return;
   }
 
+  const whatsappNumber = normalizeSyrianMobileNumber(jobFields.whatsappNumber);
+  if (!whatsappNumber) {
+    res.status(400).json({ error: "أدخل رقم واتساب سورياً صحيحاً." });
+    return;
+  }
+
   const reservation = await reserveDailyPublishSlot(req, 5);
   if (!reservation.identityHash) {
     res.status(503).json({ error: "إعدادات الحماية غير مكتملة." });
@@ -199,6 +225,12 @@ router.post("/jobs", async (req, res): Promise<void> => {
     });
     return;
   }
+  const ownerHash = getListingOwnerHash(req, res);
+  if (!ownerHash) {
+    await releaseDailyPublishSlot(reservation.identityHash, reservation.utcDay);
+    res.status(503).json({ error: "إعدادات الحماية غير مكتملة." });
+    return;
+  }
 
   let inserted: typeof jobsTable.$inferSelect;
   try {
@@ -206,6 +238,9 @@ router.post("/jobs", async (req, res): Promise<void> => {
       .insert(jobsTable)
       .values({
         ...jobFields,
+        whatsappNumber,
+        ownerHash,
+        expiresAt: getListingExpiryDate(),
         pinHash: await hashPin(pin),
         isHidden: false,
       })
@@ -237,6 +272,7 @@ router.get("/jobs/:id", async (req, res): Promise<void> => {
         : and(
             eq(jobsTable.id, params.data.id),
             eq(jobsTable.isHidden, false),
+              gt(jobsTable.expiresAt, new Date()),
           ),
     );
   if (!job) {
@@ -245,6 +281,56 @@ router.get("/jobs/:id", async (req, res): Promise<void> => {
   }
 
   res.json(GetJobResponse.parse(job));
+});
+
+router.patch("/jobs/:id/renew", async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const params = RenewJobParams.safeParse({ id: parseInt(raw, 10) });
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const parsed = RenewJobBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const [existing] = await db
+    .select({ pinHash: jobsTable.pinHash })
+    .from(jobsTable)
+    .where(eq(jobsTable.id, params.data.id));
+  if (!existing) {
+    res.status(404).json({ error: "Job not found" });
+    return;
+  }
+
+  if (
+    !(await authorizePinMutation(
+      req,
+      res,
+      "job-pin",
+      params.data.id,
+      existing.pinHash,
+      parsed.data.pin,
+    ))
+  ) {
+    return;
+  }
+
+  const [updated] = await db
+    .update(jobsTable)
+    .set({ expiresAt: getListingExpiryDate() })
+    .where(eq(jobsTable.id, params.data.id))
+    .returning({ id: jobsTable.id });
+  if (!updated) {
+    res.status(404).json({ error: "Job not found" });
+    return;
+  }
+
+  const [job] = await buildJobSelect().where(eq(jobsTable.id, updated.id));
+  res.json(RenewJobResponse.parse(job));
 });
 
 router.delete("/jobs/:id", async (req, res): Promise<void> => {
@@ -352,6 +438,14 @@ router.patch("/jobs/:id", async (req, res): Promise<void> => {
   }
 
   const { pin: _pin, ...jobFields } = parsedBody.data;
+  if (jobFields.whatsappNumber) {
+    const normalized = normalizeSyrianMobileNumber(jobFields.whatsappNumber);
+    if (!normalized) {
+      res.status(400).json({ error: "أدخل رقم واتساب سورياً صحيحاً." });
+      return;
+    }
+    jobFields.whatsappNumber = normalized;
+  }
   const [updated] = await db
     .update(jobsTable)
     .set(jobFields)

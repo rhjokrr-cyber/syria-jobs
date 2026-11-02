@@ -41,6 +41,7 @@ import type {
   ListingReportCreated,
   ListingReportInput,
   ListingType,
+  MyListingsResponse,
   Province,
 } from "./api.schemas";
 
@@ -948,6 +949,93 @@ export const useUpdateJob = <
 };
 
 /**
+ * @summary Extend a job listing for another 30 days using its PIN
+ */
+export const getRenewJobUrl = (id: number) => {
+  return `/api/jobs/${id}/renew`;
+};
+
+export const renewJob = async (
+  id: number,
+  jobAuthorizationInput: JobAuthorizationInput,
+  options?: RequestInit,
+): Promise<Job> => {
+  return customFetch<Job>(getRenewJobUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(jobAuthorizationInput),
+  });
+};
+
+export const getRenewJobMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof renewJob>>,
+    TError,
+    { id: number; data: BodyType<JobAuthorizationInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof renewJob>>,
+  TError,
+  { id: number; data: BodyType<JobAuthorizationInput> },
+  TContext
+> => {
+  const mutationKey = ["renewJob"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof renewJob>>,
+    { id: number; data: BodyType<JobAuthorizationInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return renewJob(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RenewJobMutationResult = NonNullable<
+  Awaited<ReturnType<typeof renewJob>>
+>;
+export type RenewJobMutationBody = BodyType<JobAuthorizationInput>;
+export type RenewJobMutationError = ErrorType<void>;
+
+/**
+ * @summary Extend a job listing for another 30 days using its PIN
+ */
+export const useRenewJob = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof renewJob>>,
+    TError,
+    { id: number; data: BodyType<JobAuthorizationInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof renewJob>>,
+  TError,
+  { id: number; data: BodyType<JobAuthorizationInput> },
+  TContext
+> => {
+  return useMutation(getRenewJobMutationOptions(options));
+};
+
+/**
  * @summary Hide or restore a job (administrator only)
  */
 export const getSetJobVisibilityUrl = (id: number) => {
@@ -1641,6 +1729,168 @@ export const useDeleteJobSeeker = <
 > => {
   return useMutation(getDeleteJobSeekerMutationOptions(options));
 };
+
+/**
+ * @summary Extend a profile for another 30 days using its PIN
+ */
+export const getRenewJobSeekerUrl = (id: number) => {
+  return `/api/job-seekers/${id}/renew`;
+};
+
+export const renewJobSeeker = async (
+  id: number,
+  jobAuthorizationInput: JobAuthorizationInput,
+  options?: RequestInit,
+): Promise<JobSeeker> => {
+  return customFetch<JobSeeker>(getRenewJobSeekerUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(jobAuthorizationInput),
+  });
+};
+
+export const getRenewJobSeekerMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof renewJobSeeker>>,
+    TError,
+    { id: number; data: BodyType<JobAuthorizationInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof renewJobSeeker>>,
+  TError,
+  { id: number; data: BodyType<JobAuthorizationInput> },
+  TContext
+> => {
+  const mutationKey = ["renewJobSeeker"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof renewJobSeeker>>,
+    { id: number; data: BodyType<JobAuthorizationInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return renewJobSeeker(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RenewJobSeekerMutationResult = NonNullable<
+  Awaited<ReturnType<typeof renewJobSeeker>>
+>;
+export type RenewJobSeekerMutationBody = BodyType<JobAuthorizationInput>;
+export type RenewJobSeekerMutationError = ErrorType<void>;
+
+/**
+ * @summary Extend a profile for another 30 days using its PIN
+ */
+export const useRenewJobSeeker = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof renewJobSeeker>>,
+    TError,
+    { id: number; data: BodyType<JobAuthorizationInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof renewJobSeeker>>,
+  TError,
+  { id: number; data: BodyType<JobAuthorizationInput> },
+  TContext
+> => {
+  return useMutation(getRenewJobSeekerMutationOptions(options));
+};
+
+/**
+ * @summary List postings associated with the current browser
+ */
+export const getListMyListingsUrl = () => {
+  return `/api/my/listings`;
+};
+
+export const listMyListings = async (
+  options?: RequestInit,
+): Promise<MyListingsResponse> => {
+  return customFetch<MyListingsResponse>(getListMyListingsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListMyListingsQueryKey = () => {
+  return [`/api/my/listings`] as const;
+};
+
+export const getListMyListingsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listMyListings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listMyListings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListMyListingsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listMyListings>>> = ({
+    signal,
+  }) => listMyListings({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listMyListings>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListMyListingsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listMyListings>>
+>;
+export type ListMyListingsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List postings associated with the current browser
+ */
+
+export function useListMyListings<
+  TData = Awaited<ReturnType<typeof listMyListings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listMyListings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListMyListingsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Hide or restore a job seeker profile (administrator only)

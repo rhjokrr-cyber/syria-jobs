@@ -5,6 +5,7 @@
  * وظائف سوريا API
  * OpenAPI spec version: 0.1.0
  */
+import type { ListingCategory } from "./listingCategory";
 
 export interface JobInput {
   title: string;
@@ -13,6 +14,12 @@ export interface JobInput {
   districtId: number;
   salary?: string | null;
   jobType?: string | null;
+  /**
+   * Syrian mobile number in local or international format
+   * @pattern ^(09[0-9]{8}|\+?9639[0-9]{8})$
+   */
+  whatsappNumber: string;
+  category?: ListingCategory | null;
   /**
    * Four-digit management PIN; never returned by the API
    * @pattern ^\d{4}$

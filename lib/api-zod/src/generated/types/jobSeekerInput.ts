@@ -7,6 +7,7 @@
  */
 import type { JobSeekerInputContactMethod } from "./jobSeekerInputContactMethod";
 import type { JobSeekerInputDesiredJobType } from "./jobSeekerInputDesiredJobType";
+import type { ListingCategory } from "./listingCategory";
 
 export interface JobSeekerInput {
   /**
@@ -40,6 +41,7 @@ export interface JobSeekerInput {
    * @maxLength 50
    */
   contact: string;
+  category?: ListingCategory | null;
   /** @pattern ^\d{4}$ */
   pin: string;
   /**

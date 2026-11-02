@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   integer,
@@ -21,11 +22,16 @@ export const jobSeekersTable = pgTable("job_seekers", {
   desiredJobType: text("desired_job_type"),
   contactMethod: text("contact_method").notNull(),
   contact: text("contact").notNull(),
+  category: text("category"),
   pinHash: text("pin_hash").notNull(),
+  ownerHash: text("owner_hash"),
   isHidden: boolean("is_hidden").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true })
+    .notNull()
+    .default(sql`NOW() + INTERVAL '30 days'`),
 });
 
 export type JobSeeker = typeof jobSeekersTable.$inferSelect;

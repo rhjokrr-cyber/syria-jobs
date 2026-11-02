@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { JobSeekerContactMethod } from "./jobSeekerContactMethod";
+import type { ListingCategory } from "./listingCategory";
 
 export interface JobSeeker {
   id: number;
@@ -22,6 +23,8 @@ export interface JobSeeker {
   desiredJobType: string | null;
   contactMethod: JobSeekerContactMethod;
   contact: string;
+  category: ListingCategory | null;
   createdAt: Date;
+  expiresAt: Date;
   isHidden: boolean;
 }

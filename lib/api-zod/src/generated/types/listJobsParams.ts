@@ -5,6 +5,7 @@
  * وظائف سوريا API
  * OpenAPI spec version: 0.1.0
  */
+import type { ListingCategory } from "./listingCategory";
 
 export type ListJobsParams = {
   province?: string;
@@ -14,6 +15,7 @@ export type ListJobsParams = {
    * Search job title, description, or job type
    */
   profession?: string;
+  category?: ListingCategory;
   limit?: number;
   offset?: number;
 };

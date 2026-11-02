@@ -102,13 +102,16 @@ router.get("/admin/jobs", async (req, res): Promise<void> => {
       title: jobsTable.title,
       description: jobsTable.description,
       contact: jobsTable.contact,
+      whatsappNumber: jobsTable.whatsappNumber,
       districtId: jobsTable.districtId,
       districtName: districtsTable.name,
       provinceId: provincesTable.id,
       provinceName: provincesTable.name,
       salary: jobsTable.salary,
       jobType: jobsTable.jobType,
+      category: jobsTable.category,
       createdAt: jobsTable.createdAt,
+      expiresAt: jobsTable.expiresAt,
       isHidden: jobsTable.isHidden,
     })
     .from(jobsTable)
@@ -140,7 +143,9 @@ router.get("/admin/job-seekers", async (req, res): Promise<void> => {
       desiredJobType: jobSeekersTable.desiredJobType,
       contactMethod: jobSeekersTable.contactMethod,
       contact: jobSeekersTable.contact,
+      category: jobSeekersTable.category,
       createdAt: jobSeekersTable.createdAt,
+      expiresAt: jobSeekersTable.expiresAt,
       isHidden: jobSeekersTable.isHidden,
     })
     .from(jobSeekersTable)

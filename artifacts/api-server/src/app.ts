@@ -3,6 +3,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import pinoHttp from "pino-http";
 import router from "./routes";
+import sharePagesRouter from "./share-pages";
 import { logger } from "./lib/logger";
 
 const app: Express = express();
@@ -32,6 +33,7 @@ app.use(cookieParser(process.env.SESSION_SECRET ?? ""));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+app.use(sharePagesRouter);
 app.use("/api", router);
 
 export default app;

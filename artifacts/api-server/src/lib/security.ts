@@ -289,6 +289,34 @@ export function hashReportDeviceIdentity(
     .digest("hex");
 }
 
+export function getListingOwnerHash(
+  request: Request,
+  response: Response,
+): string | null {
+  const secret = getSessionSecret();
+  if (!secret) {
+    return null;
+  }
+
+  const cookieName = "listing_owner_device";
+  let deviceId = request.signedCookies?.[cookieName];
+  if (typeof deviceId !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(deviceId)) {
+    deviceId = randomBytes(32).toString("base64url");
+    response.cookie(cookieName, deviceId, {
+      signed: true,
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      path: "/api",
+      maxAge: 365 * 24 * 60 * 60 * 1000,
+    });
+  }
+
+  return createHmac("sha256", secret)
+    .update(`listing-owner\0device\0${deviceId}`)
+    .digest("hex");
+}
+
 export type DailyPublishReservation = {
   identityHash: string | null;
   utcDay: string;

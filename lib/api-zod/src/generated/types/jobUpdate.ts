@@ -5,6 +5,7 @@
  * وظائف سوريا API
  * OpenAPI spec version: 0.1.0
  */
+import type { ListingCategory } from "./listingCategory";
 
 export interface JobUpdate {
   /** @minLength 5 */
@@ -18,6 +19,12 @@ export interface JobUpdate {
   salary: string | null;
   /** @nullable */
   jobType: string | null;
+  /**
+   * @nullable
+   * @pattern ^(09[0-9]{8}|\+?9639[0-9]{8})$
+   */
+  whatsappNumber?: string | null;
+  category?: ListingCategory | null;
   /**
    * Required for non-administrator requests
    * @pattern ^\d{4}$

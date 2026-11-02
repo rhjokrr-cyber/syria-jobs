@@ -5,6 +5,7 @@ import jobsRouter from "./jobs";
 import jobSeekersRouter from "./job-seekers";
 import adminRouter from "./admin";
 import reportsRouter from "./reports";
+import myListingsRouter from "./my-listings";
 
 const router: IRouter = Router();
 
@@ -14,5 +15,6 @@ router.use(adminRouter);
 router.use(reportsRouter);
 router.use(jobsRouter);
 router.use(jobSeekersRouter);
+router.use(myListingsRouter);
 
 export default router;

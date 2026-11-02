@@ -44,6 +44,20 @@ export const ListJobsQueryParams = zod.object({
     .string()
     .optional()
     .describe("Search job title, description, or job type"),
+  category: zod
+    .enum([
+      "مبيعات",
+      "محاسبة",
+      "مطاعم وضيافة",
+      "حرف وعمال",
+      "تقنية",
+      "تعليم",
+      "صحة",
+      "نقل وتوصيل",
+      "إدارة",
+      "أخرى",
+    ])
+    .optional(),
   limit: zod.coerce.number().default(listJobsQueryLimitDefault),
   offset: zod.coerce.number().default(listJobsQueryOffsetDefault),
 });
@@ -61,7 +75,24 @@ export const ListJobsResponse = zod.object({
       districtName: zod.string(),
       salary: zod.string().nullish(),
       jobType: zod.string().nullish(),
+      whatsappNumber: zod.string().nullable(),
+      category: zod.union([
+        zod.enum([
+          "مبيعات",
+          "محاسبة",
+          "مطاعم وضيافة",
+          "حرف وعمال",
+          "تقنية",
+          "تعليم",
+          "صحة",
+          "نقل وتوصيل",
+          "إدارة",
+          "أخرى",
+        ]),
+        zod.null(),
+      ]),
       createdAt: zod.coerce.date(),
+      expiresAt: zod.coerce.date(),
       isHidden: zod.boolean(),
     }),
   ),
@@ -71,6 +102,9 @@ export const ListJobsResponse = zod.object({
 /**
  * @summary Create a new job listing
  */
+export const createJobBodyWhatsappNumberRegExp = new RegExp(
+  "^(09[0-9]{8}|\\+?9639[0-9]{8})$",
+);
 export const createJobBodyPinRegExp = new RegExp("^\\d{4}$");
 export const createJobBodyHoneypotMax = 200;
 
@@ -81,6 +115,27 @@ export const CreateJobBody = zod.object({
   districtId: zod.number(),
   salary: zod.string().nullish(),
   jobType: zod.string().nullish(),
+  whatsappNumber: zod
+    .string()
+    .regex(createJobBodyWhatsappNumberRegExp)
+    .describe("Syrian mobile number in local or international format"),
+  category: zod
+    .union([
+      zod.enum([
+        "مبيعات",
+        "محاسبة",
+        "مطاعم وضيافة",
+        "حرف وعمال",
+        "تقنية",
+        "تعليم",
+        "صحة",
+        "نقل وتوصيل",
+        "إدارة",
+        "أخرى",
+      ]),
+      zod.null(),
+    ])
+    .optional(),
   pin: zod
     .string()
     .regex(createJobBodyPinRegExp)
@@ -127,7 +182,24 @@ export const ListAdminJobsResponse = zod.object({
       districtName: zod.string(),
       salary: zod.string().nullish(),
       jobType: zod.string().nullish(),
+      whatsappNumber: zod.string().nullable(),
+      category: zod.union([
+        zod.enum([
+          "مبيعات",
+          "محاسبة",
+          "مطاعم وضيافة",
+          "حرف وعمال",
+          "تقنية",
+          "تعليم",
+          "صحة",
+          "نقل وتوصيل",
+          "إدارة",
+          "أخرى",
+        ]),
+        zod.null(),
+      ]),
       createdAt: zod.coerce.date(),
+      expiresAt: zod.coerce.date(),
       isHidden: zod.boolean(),
     }),
   ),
@@ -152,7 +224,24 @@ export const GetJobResponse = zod.object({
   districtName: zod.string(),
   salary: zod.string().nullish(),
   jobType: zod.string().nullish(),
+  whatsappNumber: zod.string().nullable(),
+  category: zod.union([
+    zod.enum([
+      "مبيعات",
+      "محاسبة",
+      "مطاعم وضيافة",
+      "حرف وعمال",
+      "تقنية",
+      "تعليم",
+      "صحة",
+      "نقل وتوصيل",
+      "إدارة",
+      "أخرى",
+    ]),
+    zod.null(),
+  ]),
   createdAt: zod.coerce.date(),
+  expiresAt: zod.coerce.date(),
   isHidden: zod.boolean(),
 });
 
@@ -182,6 +271,9 @@ export const updateJobBodyDescriptionMin = 20;
 
 export const updateJobBodyContactMin = 5;
 
+export const updateJobBodyWhatsappNumberRegExp = new RegExp(
+  "^(09[0-9]{8}|\\+?9639[0-9]{8})$",
+);
 export const updateJobBodyPinRegExp = new RegExp("^\\d{4}$");
 
 export const UpdateJobBody = zod.object({
@@ -191,6 +283,27 @@ export const UpdateJobBody = zod.object({
   districtId: zod.number(),
   salary: zod.string().nullable(),
   jobType: zod.string().nullable(),
+  whatsappNumber: zod
+    .string()
+    .regex(updateJobBodyWhatsappNumberRegExp)
+    .nullish(),
+  category: zod
+    .union([
+      zod.enum([
+        "مبيعات",
+        "محاسبة",
+        "مطاعم وضيافة",
+        "حرف وعمال",
+        "تقنية",
+        "تعليم",
+        "صحة",
+        "نقل وتوصيل",
+        "إدارة",
+        "أخرى",
+      ]),
+      zod.null(),
+    ])
+    .optional(),
   pin: zod
     .string()
     .regex(updateJobBodyPinRegExp)
@@ -209,7 +322,69 @@ export const UpdateJobResponse = zod.object({
   districtName: zod.string(),
   salary: zod.string().nullish(),
   jobType: zod.string().nullish(),
+  whatsappNumber: zod.string().nullable(),
+  category: zod.union([
+    zod.enum([
+      "مبيعات",
+      "محاسبة",
+      "مطاعم وضيافة",
+      "حرف وعمال",
+      "تقنية",
+      "تعليم",
+      "صحة",
+      "نقل وتوصيل",
+      "إدارة",
+      "أخرى",
+    ]),
+    zod.null(),
+  ]),
   createdAt: zod.coerce.date(),
+  expiresAt: zod.coerce.date(),
+  isHidden: zod.boolean(),
+});
+
+/**
+ * @summary Extend a job listing for another 30 days using its PIN
+ */
+export const RenewJobParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const renewJobBodyPinRegExp = new RegExp("^\\d{4}$");
+
+export const RenewJobBody = zod.object({
+  pin: zod.string().regex(renewJobBodyPinRegExp).optional(),
+});
+
+export const RenewJobResponse = zod.object({
+  id: zod.number(),
+  title: zod.string(),
+  description: zod.string(),
+  contact: zod.string(),
+  provinceId: zod.number(),
+  provinceName: zod.string(),
+  districtId: zod.number(),
+  districtName: zod.string(),
+  salary: zod.string().nullish(),
+  jobType: zod.string().nullish(),
+  whatsappNumber: zod.string().nullable(),
+  category: zod.union([
+    zod.enum([
+      "مبيعات",
+      "محاسبة",
+      "مطاعم وضيافة",
+      "حرف وعمال",
+      "تقنية",
+      "تعليم",
+      "صحة",
+      "نقل وتوصيل",
+      "إدارة",
+      "أخرى",
+    ]),
+    zod.null(),
+  ]),
+  createdAt: zod.coerce.date(),
+  expiresAt: zod.coerce.date(),
   isHidden: zod.boolean(),
 });
 
@@ -235,7 +410,24 @@ export const SetJobVisibilityResponse = zod.object({
   districtName: zod.string(),
   salary: zod.string().nullish(),
   jobType: zod.string().nullish(),
+  whatsappNumber: zod.string().nullable(),
+  category: zod.union([
+    zod.enum([
+      "مبيعات",
+      "محاسبة",
+      "مطاعم وضيافة",
+      "حرف وعمال",
+      "تقنية",
+      "تعليم",
+      "صحة",
+      "نقل وتوصيل",
+      "إدارة",
+      "أخرى",
+    ]),
+    zod.null(),
+  ]),
   createdAt: zod.coerce.date(),
+  expiresAt: zod.coerce.date(),
   isHidden: zod.boolean(),
 });
 
@@ -274,7 +466,24 @@ export const ListRecentJobsResponseItem = zod.object({
   districtName: zod.string(),
   salary: zod.string().nullish(),
   jobType: zod.string().nullish(),
+  whatsappNumber: zod.string().nullable(),
+  category: zod.union([
+    zod.enum([
+      "مبيعات",
+      "محاسبة",
+      "مطاعم وضيافة",
+      "حرف وعمال",
+      "تقنية",
+      "تعليم",
+      "صحة",
+      "نقل وتوصيل",
+      "إدارة",
+      "أخرى",
+    ]),
+    zod.null(),
+  ]),
   createdAt: zod.coerce.date(),
+  expiresAt: zod.coerce.date(),
   isHidden: zod.boolean(),
 });
 export const ListRecentJobsResponse = zod.array(ListRecentJobsResponseItem);
@@ -289,6 +498,20 @@ export const ListJobSeekersQueryParams = zod.object({
   profession: zod.coerce.string().optional(),
   province: zod.coerce.string().optional(),
   district: zod.coerce.string().optional(),
+  category: zod
+    .enum([
+      "مبيعات",
+      "محاسبة",
+      "مطاعم وضيافة",
+      "حرف وعمال",
+      "تقنية",
+      "تعليم",
+      "صحة",
+      "نقل وتوصيل",
+      "إدارة",
+      "أخرى",
+    ])
+    .optional(),
   limit: zod.coerce.number().default(listJobSeekersQueryLimitDefault),
   offset: zod.coerce.number().default(listJobSeekersQueryOffsetDefault),
 });
@@ -309,7 +532,23 @@ export const ListJobSeekersResponse = zod.object({
       desiredJobType: zod.string().nullable(),
       contactMethod: zod.enum(["whatsapp", "phone"]),
       contact: zod.string(),
+      category: zod.union([
+        zod.enum([
+          "مبيعات",
+          "محاسبة",
+          "مطاعم وضيافة",
+          "حرف وعمال",
+          "تقنية",
+          "تعليم",
+          "صحة",
+          "نقل وتوصيل",
+          "إدارة",
+          "أخرى",
+        ]),
+        zod.null(),
+      ]),
       createdAt: zod.coerce.date(),
+      expiresAt: zod.coerce.date(),
       isHidden: zod.boolean(),
     }),
   ),
@@ -376,6 +615,23 @@ export const CreateJobSeekerBody = zod.object({
     .string()
     .min(createJobSeekerBodyContactMin)
     .max(createJobSeekerBodyContactMax),
+  category: zod
+    .union([
+      zod.enum([
+        "مبيعات",
+        "محاسبة",
+        "مطاعم وضيافة",
+        "حرف وعمال",
+        "تقنية",
+        "تعليم",
+        "صحة",
+        "نقل وتوصيل",
+        "إدارة",
+        "أخرى",
+      ]),
+      zod.null(),
+    ])
+    .optional(),
   pin: zod.string().regex(createJobSeekerBodyPinRegExp),
   honeypot: zod
     .string()
@@ -405,7 +661,23 @@ export const GetJobSeekerResponse = zod.object({
   desiredJobType: zod.string().nullable(),
   contactMethod: zod.enum(["whatsapp", "phone"]),
   contact: zod.string(),
+  category: zod.union([
+    zod.enum([
+      "مبيعات",
+      "محاسبة",
+      "مطاعم وضيافة",
+      "حرف وعمال",
+      "تقنية",
+      "تعليم",
+      "صحة",
+      "نقل وتوصيل",
+      "إدارة",
+      "أخرى",
+    ]),
+    zod.null(),
+  ]),
   createdAt: zod.coerce.date(),
+  expiresAt: zod.coerce.date(),
   isHidden: zod.boolean(),
 });
 
@@ -472,6 +744,23 @@ export const UpdateJobSeekerBody = zod.object({
     .string()
     .min(updateJobSeekerBodyContactMin)
     .max(updateJobSeekerBodyContactMax),
+  category: zod
+    .union([
+      zod.enum([
+        "مبيعات",
+        "محاسبة",
+        "مطاعم وضيافة",
+        "حرف وعمال",
+        "تقنية",
+        "تعليم",
+        "صحة",
+        "نقل وتوصيل",
+        "إدارة",
+        "أخرى",
+      ]),
+      zod.null(),
+    ])
+    .optional(),
   pin: zod.string().regex(updateJobSeekerBodyPinRegExp).optional(),
 });
 
@@ -489,7 +778,23 @@ export const UpdateJobSeekerResponse = zod.object({
   desiredJobType: zod.string().nullable(),
   contactMethod: zod.enum(["whatsapp", "phone"]),
   contact: zod.string(),
+  category: zod.union([
+    zod.enum([
+      "مبيعات",
+      "محاسبة",
+      "مطاعم وضيافة",
+      "حرف وعمال",
+      "تقنية",
+      "تعليم",
+      "صحة",
+      "نقل وتوصيل",
+      "إدارة",
+      "أخرى",
+    ]),
+    zod.null(),
+  ]),
   createdAt: zod.coerce.date(),
+  expiresAt: zod.coerce.date(),
   isHidden: zod.boolean(),
 });
 
@@ -504,6 +809,87 @@ export const deleteJobSeekerBodyPinRegExp = new RegExp("^\\d{4}$");
 
 export const DeleteJobSeekerBody = zod.object({
   pin: zod.string().regex(deleteJobSeekerBodyPinRegExp).optional(),
+});
+
+/**
+ * @summary Extend a profile for another 30 days using its PIN
+ */
+export const RenewJobSeekerParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const renewJobSeekerBodyPinRegExp = new RegExp("^\\d{4}$");
+
+export const RenewJobSeekerBody = zod.object({
+  pin: zod.string().regex(renewJobSeekerBodyPinRegExp).optional(),
+});
+
+export const RenewJobSeekerResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  profession: zod.string(),
+  provinceId: zod.number(),
+  provinceName: zod.string(),
+  districtId: zod.number(),
+  districtName: zod.string(),
+  experienceYears: zod.number(),
+  skills: zod.array(zod.string()),
+  bio: zod.string(),
+  desiredJobType: zod.string().nullable(),
+  contactMethod: zod.enum(["whatsapp", "phone"]),
+  contact: zod.string(),
+  category: zod.union([
+    zod.enum([
+      "مبيعات",
+      "محاسبة",
+      "مطاعم وضيافة",
+      "حرف وعمال",
+      "تقنية",
+      "تعليم",
+      "صحة",
+      "نقل وتوصيل",
+      "إدارة",
+      "أخرى",
+    ]),
+    zod.null(),
+  ]),
+  createdAt: zod.coerce.date(),
+  expiresAt: zod.coerce.date(),
+  isHidden: zod.boolean(),
+});
+
+/**
+ * @summary List postings associated with the current browser
+ */
+export const ListMyListingsResponse = zod.object({
+  listings: zod.array(
+    zod.object({
+      listingType: zod.enum(["job", "job_seeker"]),
+      id: zod.number(),
+      title: zod.string(),
+      subtitle: zod.string().nullable(),
+      provinceName: zod.string(),
+      districtName: zod.string(),
+      category: zod.union([
+        zod.enum([
+          "مبيعات",
+          "محاسبة",
+          "مطاعم وضيافة",
+          "حرف وعمال",
+          "تقنية",
+          "تعليم",
+          "صحة",
+          "نقل وتوصيل",
+          "إدارة",
+          "أخرى",
+        ]),
+        zod.null(),
+      ]),
+      createdAt: zod.coerce.date(),
+      expiresAt: zod.coerce.date(),
+      isHidden: zod.boolean(),
+    }),
+  ),
 });
 
 /**
@@ -531,7 +917,23 @@ export const SetJobSeekerVisibilityResponse = zod.object({
   desiredJobType: zod.string().nullable(),
   contactMethod: zod.enum(["whatsapp", "phone"]),
   contact: zod.string(),
+  category: zod.union([
+    zod.enum([
+      "مبيعات",
+      "محاسبة",
+      "مطاعم وضيافة",
+      "حرف وعمال",
+      "تقنية",
+      "تعليم",
+      "صحة",
+      "نقل وتوصيل",
+      "إدارة",
+      "أخرى",
+    ]),
+    zod.null(),
+  ]),
   createdAt: zod.coerce.date(),
+  expiresAt: zod.coerce.date(),
   isHidden: zod.boolean(),
 });
 
@@ -554,7 +956,23 @@ export const ListAdminJobSeekersResponse = zod.object({
       desiredJobType: zod.string().nullable(),
       contactMethod: zod.enum(["whatsapp", "phone"]),
       contact: zod.string(),
+      category: zod.union([
+        zod.enum([
+          "مبيعات",
+          "محاسبة",
+          "مطاعم وضيافة",
+          "حرف وعمال",
+          "تقنية",
+          "تعليم",
+          "صحة",
+          "نقل وتوصيل",
+          "إدارة",
+          "أخرى",
+        ]),
+        zod.null(),
+      ]),
       createdAt: zod.coerce.date(),
+      expiresAt: zod.coerce.date(),
       isHidden: zod.boolean(),
     }),
   ),
