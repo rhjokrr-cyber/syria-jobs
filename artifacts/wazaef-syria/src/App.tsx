@@ -13,6 +13,8 @@ import JobSeekers from "@/pages/job-seekers";
 import JobSeekerDetail from "@/pages/job-seeker-detail";
 import PostJobSeeker from "@/pages/post-job-seeker";
 import Admin from "@/pages/admin";
+import SavedJobs from "@/pages/saved-jobs";
+import MyListings from "@/pages/my-listings";
 
 const queryClient = new QueryClient();
 
@@ -22,10 +24,14 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/jobs" component={Jobs} />
       <Route path="/jobs/:id" component={JobDetail} />
+      <Route path="/job/:id" component={JobDetail} />
       <Route path="/post-job" component={PostJob} />
       <Route path="/job-seekers" component={JobSeekers} />
       <Route path="/job-seekers/:id" component={JobSeekerDetail} />
+      <Route path="/seeker/:id" component={JobSeekerDetail} />
       <Route path="/post-job-seeker" component={PostJobSeeker} />
+      <Route path="/saved" component={SavedJobs} />
+      <Route path="/my-listings" component={MyListings} />
       <Route path="/admin" component={Admin} />
       <Route component={NotFound} />
     </Switch>

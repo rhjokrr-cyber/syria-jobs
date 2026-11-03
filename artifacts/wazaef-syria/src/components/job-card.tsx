@@ -7,6 +7,8 @@ import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
 import { ListingSafetyNotice } from "@/components/listing-safety-notice";
+import { SaveJobButton } from "@/components/save-job-button";
+import { expiryLabel } from "@/lib/listing-expiry";
 
 export function JobCard({ job, index = 0 }: { job: Job, index?: number }) {
   return (
@@ -15,12 +17,13 @@ export function JobCard({ job, index = 0 }: { job: Job, index?: number }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: index * 0.1 }}
     >
-      <Link href={`/jobs/${job.id}`} className="block">
-        <Card className="flex flex-col hover:border-primary/50 transition-all duration-300 hover:shadow-md group">
+      <div className="relative">
+        <Link href={`/jobs/${job.id}`} className="block">
+        <Card className="flex flex-col transition-all duration-300 group hover:border-primary/50 hover:shadow-md">
           <CardHeader className="pb-3">
             <div className="flex justify-between items-start gap-4">
-              <div>
-                <h3 className="text-xl font-bold text-foreground group-hover:text-primary transition-colors line-clamp-1">{job.title}</h3>
+              <div className="min-w-0 pl-12">
+                <h3 className="line-clamp-1 text-xl font-bold text-foreground transition-colors group-hover:text-primary">{job.title}</h3>
                 <div className="flex items-center gap-2 text-muted-foreground mt-2 text-sm">
                   <MapPin size={16} className="shrink-0" />
                   <span className="truncate">{job.provinceName}، {job.districtName}</span>
@@ -36,6 +39,11 @@ export function JobCard({ job, index = 0 }: { job: Job, index?: number }) {
               {job.description}
             </p>
             <div className="mt-auto flex max-w-full flex-wrap gap-2 whitespace-normal [overflow-wrap:anywhere]">
+              {job.category && (
+                <Badge variant="outline" className="max-w-full whitespace-normal border-primary/20 text-primary [overflow-wrap:anywhere]">
+                  {job.category}
+                </Badge>
+              )}
               {job.jobType && (
                 <Badge variant="secondary" className="max-w-full whitespace-normal bg-secondary/50 font-normal [overflow-wrap:anywhere]">
                   {job.jobType}
@@ -47,6 +55,7 @@ export function JobCard({ job, index = 0 }: { job: Job, index?: number }) {
                 </Badge>
               )}
             </div>
+            <p className="mt-4 text-xs font-semibold text-muted-foreground" data-testid={`text-job-expiry-${job.id}`}>{expiryLabel(job.expiresAt)}</p>
           </CardContent>
           <CardFooter className="pt-0 flex items-center justify-between border-t border-border/50 bg-muted/20 px-6 py-3 mt-auto rounded-b-xl">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -60,7 +69,9 @@ export function JobCard({ job, index = 0 }: { job: Job, index?: number }) {
             </div>
           </CardFooter>
         </Card>
-      </Link>
+        </Link>
+        <SaveJobButton jobId={job.id} title={job.title} className="absolute left-4 top-4 z-10" />
+      </div>
       <ListingSafetyNotice listingType="job" listingId={job.id} />
     </motion.div>
   );

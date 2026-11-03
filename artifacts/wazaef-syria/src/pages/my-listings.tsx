@@ -1,23 +1,22 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import * as GeneratedApi from "../../../../lib/api-client-react/src/generated/api.ts";
+import {
+  getGetJobQueryKey,
+  getGetJobSeekerQueryKey,
+  getListJobSeekersQueryKey,
+  getListJobsQueryKey,
+  getListMyListingsQueryKey,
+  useDeleteJob,
+  useDeleteJobSeeker,
+  useListMyListings,
+  useRenewJob,
+  useRenewJobSeeker,
+} from "@workspace/api-client-react";
+import type { MyListing } from "@workspace/api-client-react";
 import { AlertCircle, BriefcaseBusiness, CalendarDays, CheckCircle2, Clock3, LockKeyhole, MapPin, RotateCw, Trash2, UserRoundSearch, X } from "lucide-react";
 import { Layout } from "@/components/layout";
-
-type MyListing = {
-  listingType: "job" | "job_seeker";
-  id: number;
-  title: string;
-  subtitle: string | null;
-  provinceName: string;
-  districtName: string;
-  category: string | null;
-  createdAt: string;
-  expiresAt: string;
-  isHidden: boolean;
-};
-const api = GeneratedApi as unknown as Record<string, any>;
+import { expiryLabel } from "@/lib/listing-expiry";
 
 type ManageAction = "delete" | "renew";
 type ManageTarget = { listing: MyListing; action: ManageAction } | null;
@@ -55,7 +54,7 @@ function ListingCard({ listing, onManage }: { listing: MyListing; onManage: (lis
             <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
               <span className="inline-flex items-center gap-2"><MapPin size={15} className="text-primary" aria-hidden="true" />{listing.provinceName}، {listing.districtName}</span>
               <span className="inline-flex items-center gap-2"><CalendarDays size={15} aria-hidden="true" />نُشر {formatDate(listing.createdAt)}</span>
-              <span className={`inline-flex items-center gap-2 ${expired ? "font-semibold text-amber-800" : ""}`}><Clock3 size={15} aria-hidden="true" />{expired ? "انتهت الصلاحية" : `ينتهي ${formatDate(listing.expiresAt)}`}</span>
+              <span className={`inline-flex items-center gap-2 ${expired ? "font-semibold text-amber-800" : ""}`}><Clock3 size={15} aria-hidden="true" />{expired ? "انتهت الصلاحية" : expiryLabel(listing.expiresAt)}</span>
             </div>
           </div>
         </div>
@@ -74,11 +73,11 @@ function ListingCard({ listing, onManage }: { listing: MyListing; onManage: (lis
 
 export default function MyListings() {
   const queryClient = useQueryClient();
-  const listingsQuery = api.useListMyListings({ query: { queryKey: api.getListMyListingsQueryKey(), refetchOnMount: "always" } });
-  const deleteJob = api.useDeleteJob();
-  const renewJob = api.useRenewJob();
-  const deleteJobSeeker = api.useDeleteJobSeeker();
-  const renewJobSeeker = api.useRenewJobSeeker();
+  const listingsQuery = useListMyListings({ query: { queryKey: getListMyListingsQueryKey(), refetchOnMount: "always" } });
+  const deleteJob = useDeleteJob();
+  const renewJob = useRenewJob();
+  const deleteJobSeeker = useDeleteJobSeeker();
+  const renewJobSeeker = useRenewJobSeeker();
   const [target, setTarget] = useState<ManageTarget>(null);
   const [pin, setPin] = useState("");
   const [formError, setFormError] = useState("");
@@ -113,13 +112,17 @@ export default function MyListings() {
       if (listing.listingType === "job") {
         if (action === "delete") await deleteJob.mutateAsync({ id: listing.id, data: { pin } });
         else await renewJob.mutateAsync({ id: listing.id, data: { pin } });
-        await queryClient.invalidateQueries({ queryKey: api.getGetJobQueryKey(listing.id) });
+        await queryClient.invalidateQueries({ queryKey: getGetJobQueryKey(listing.id) });
       } else {
         if (action === "delete") await deleteJobSeeker.mutateAsync({ id: listing.id, data: { pin } });
         else await renewJobSeeker.mutateAsync({ id: listing.id, data: { pin } });
-        await queryClient.invalidateQueries({ queryKey: api.getGetJobSeekerQueryKey(listing.id) });
+        await queryClient.invalidateQueries({ queryKey: getGetJobSeekerQueryKey(listing.id) });
       }
-      await queryClient.invalidateQueries({ queryKey: api.getListMyListingsQueryKey() });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getListMyListingsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getListJobSeekersQueryKey() }),
+      ]);
       setPin("");
       setTarget(null);
       setSuccessMessage(action === "delete" ? "تم حذف الإعلان." : "تم تجديد الإعلان لمدة 30 يوماً.");
@@ -162,7 +165,7 @@ export default function MyListings() {
             </div>
           ) : (
             <div className="space-y-3">
-              {(listings as MyListing[]).map((listing) => <ListingCard key={`${listing.listingType}-${listing.id}`} listing={listing} onManage={openManage} />)}
+              {listings.map((listing) => <ListingCard key={`${listing.listingType}-${listing.id}`} listing={listing} onManage={openManage} />)}
             </div>
           )}
         </div>

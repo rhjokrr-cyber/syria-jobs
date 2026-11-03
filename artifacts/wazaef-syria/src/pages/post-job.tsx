@@ -9,10 +9,13 @@ import {
   useCreateJob,
   useListProvinces,
 } from "@workspace/api-client-react";
+import type { ListingCategory } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowRight, BriefcaseBusiness, Check, CircleHelp, LockKeyhole, MapPin, ShieldCheck } from "lucide-react";
+import { LISTING_CATEGORIES } from "@/lib/listing-categories";
+import { normalizeSyrianMobileNumber } from "@/lib/syrian-phone";
 
 const inputClass = "w-full rounded-xl border border-input bg-card px-4 py-3 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15";
 const labelClass = "mb-2 block text-sm font-bold text-foreground";
@@ -26,6 +29,8 @@ export default function PostJob() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [contact, setContact] = useState("");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [category, setCategory] = useState("");
   const [provinceId, setProvinceId] = useState("");
   const [districtId, setDistrictId] = useState("");
   const [salary, setSalary] = useState("");
@@ -43,6 +48,8 @@ export default function PostJob() {
     if (!title.trim() || title.trim().length < 5) return setFormError("اكتب مسمى وظيفياً واضحاً لا يقل عن ٥ أحرف.");
     if (description.trim().length < 20) return setFormError("أضف وصفاً من ٢٠ حرفاً على الأقل ليساعد الباحثين على فهم الفرصة.");
     if (contact.trim().length < 5) return setFormError("أضف وسيلة تواصل صحيحة للتقديم.");
+    const normalizedWhatsapp = normalizeSyrianMobileNumber(whatsappNumber);
+    if (!normalizedWhatsapp) return setFormError("أدخل رقم واتساب سورياً صحيحاً، مثل 09xxxxxxxx أو +9639xxxxxxxx.");
     if (!districtId) return setFormError("اختر المحافظة والمنطقة التي تتوفر فيها الوظيفة.");
     if (!/^\d{4}$/.test(pin)) return setFormError("رمز الإدارة يجب أن يتكوّن من أربعة أرقام.");
 
@@ -52,9 +59,11 @@ export default function PostJob() {
           title: title.trim(),
           description: description.trim(),
           contact: contact.trim(),
+          whatsappNumber: normalizedWhatsapp,
           districtId: Number(districtId),
           salary: salary.trim() || null,
           jobType: jobType || null,
+          category: category ? category as ListingCategory : null,
           pin,
           honeypot,
         },
@@ -65,8 +74,8 @@ export default function PostJob() {
         queryClient.invalidateQueries({ queryKey: getGetJobStatsQueryKey() }),
         queryClient.invalidateQueries({ queryKey: getListAdminJobsQueryKey() }),
       ]);
-      toast({ title: "تم نشر الفرصة", description: "أصبحت الوظيفة متاحة للباحثين عن عمل." });
-      setLocation(`/jobs/${job.id}`);
+      toast({ title: "تم نشر الفرصة", description: "أصبحت الوظيفة متاحة لمدة 30 يوماً." });
+      setLocation(`/job/${job.id}`);
     } catch (error) {
       const status = typeof error === "object" && error !== null && "status" in error
         ? Number((error as { status?: unknown }).status)
@@ -132,6 +141,21 @@ export default function PostJob() {
                     <option value="">{provinceId ? "اختر المنطقة" : "اختر المحافظة أولاً"}</option>
                     {districts.map((district) => <option key={district.id} value={district.id}>{district.name}</option>)}
                   </select>
+                </div>
+              </div>
+
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div>
+                  <label className={labelClass} htmlFor="job-category">التصنيف</label>
+                  <select id="job-category" data-testid="select-job-category" className={inputClass} value={category} onChange={(event) => setCategory(event.target.value)}>
+                    <option value="">بدون تصنيف</option>
+                    {LISTING_CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className={labelClass} htmlFor="job-whatsapp">رقم واتساب سورياً <span className="text-destructive">*</span></label>
+                  <input id="job-whatsapp" data-testid="input-job-whatsapp" type="tel" inputMode="tel" autoComplete="tel" className={inputClass} placeholder="09xxxxxxxx أو +9639xxxxxxxx" value={whatsappNumber} onChange={(event) => setWhatsappNumber(event.target.value)} required />
+                  <p className="mt-1 text-xs text-muted-foreground">سيظهر زر «تواصل عبر واتساب» للزوار.</p>
                 </div>
               </div>
 

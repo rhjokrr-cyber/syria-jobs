@@ -12,9 +12,13 @@ import {
 } from "@workspace/db";
 
 const router: IRouter = Router();
-const appShellPath = path.resolve(
+const webAppPath = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../../wazaef-syria/dist/public/index.html",
+  "../../wazaef-syria",
+);
+const appShellPath = path.resolve(
+  webAppPath,
+  process.env.NODE_ENV === "development" ? "index.html" : "dist/public/index.html",
 );
 let appShellPromise: Promise<string> | undefined;
 
@@ -74,7 +78,13 @@ function cleanDescription(value: string, fallback: string): string {
 }
 
 async function getAppShell(): Promise<string> {
-  appShellPromise ??= readFile(appShellPath, "utf8");
+  appShellPromise ??= readFile(appShellPath, "utf8").then((shell) => {
+    if (process.env.NODE_ENV !== "development") return shell;
+    return shell.replace(
+      /(<script\b[^>]*type="module"[^>]*src="\/src\/main\.tsx"[^>]*><\/script>)/i,
+      '<script type="module" src="/@vite/client"></script>\n    $1',
+    );
+  });
   return appShellPromise;
 }
 
@@ -91,6 +101,7 @@ async function sendSharePage(
     const url = new URL(req.originalUrl.split("?")[0], base).toString();
     res
       .status(statusCode)
+      .set("Cache-Control", "no-store")
       .type("html")
       .send(setShareMetadata(shell, title, description, url));
   } catch (error) {

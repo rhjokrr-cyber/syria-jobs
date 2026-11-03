@@ -21,6 +21,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <Link href="/job-seekers" data-testid="link-browse-seekers" className="hidden md:inline text-muted-foreground hover:text-foreground font-medium transition-colors">
               باحثون عن عمل
             </Link>
+            <Link href="/saved" data-testid="link-saved-jobs" className="hidden text-muted-foreground transition-colors hover:text-foreground lg:inline">
+              المحفوظات
+            </Link>
+            <Link href="/my-listings" data-testid="link-my-listings" className="hidden text-muted-foreground transition-colors hover:text-foreground lg:inline">
+              إعلاناتي
+            </Link>
             <button type="button" data-testid="button-add-listing-desktop" onClick={() => setChooserOpen(true)} className="hidden sm:flex items-center gap-2 bg-primary text-primary-foreground hover:bg-primary/90 px-4 py-2 rounded-lg font-medium transition-all hover-elevate">
               <PlusCircle size={18} />
               <span>أضف إعلاناً</span>
@@ -44,7 +50,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <p className="text-sm text-muted-foreground">
             منصة مبنية لتسهيل التوظيف في المحافظات السورية. جميع الحقوق محفوظة &copy; {new Date().getFullYear()}
           </p>
-          <Link href="/admin" className="text-sm font-semibold text-muted-foreground hover:text-primary">الإدارة</Link>
+          <div className="flex flex-wrap items-center justify-center gap-4 text-sm font-semibold text-muted-foreground">
+            <Link href="/saved" className="hover:text-primary">المحفوظات</Link>
+            <Link href="/my-listings" className="hover:text-primary">إعلاناتي</Link>
+            <Link href="/admin" className="hover:text-primary">الإدارة</Link>
+          </div>
         </div>
       </footer>
       

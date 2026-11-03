@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 const STORAGE_KEY = "wazaef-syria:saved-job-ids";
+const CHANGE_EVENT = "wazaef-syria:saved-jobs-changed";
 
 function readSavedIds(): number[] {
   if (typeof window === "undefined") return [];
@@ -19,6 +20,7 @@ function persistSavedIds(ids: number[]) {
   } catch {
     // The page still works for this session when browser storage is unavailable.
   }
+  window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
 export function useSavedJobs() {
@@ -32,24 +34,42 @@ export function useSavedJobs() {
     const syncFromAnotherTab = (event: StorageEvent) => {
       if (event.key === STORAGE_KEY) setSavedIds(readSavedIds());
     };
+    const syncWithinTab = (event: Event) => {
+      const detail = (event as CustomEvent<unknown>).detail;
+      if (Array.isArray(detail)) {
+        setSavedIds([...new Set(detail.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0))]);
+      } else {
+        setSavedIds(readSavedIds());
+      }
+    };
     window.addEventListener("storage", syncFromAnotherTab);
-    return () => window.removeEventListener("storage", syncFromAnotherTab);
+    window.addEventListener(CHANGE_EVENT, syncWithinTab);
+    return () => {
+      window.removeEventListener("storage", syncFromAnotherTab);
+      window.removeEventListener(CHANGE_EVENT, syncWithinTab);
+    };
   }, []);
+
+  const toggleSavedJob = useCallback((id: number) => {
+    const next = savedIds.includes(id)
+      ? savedIds.filter((savedId) => savedId !== id)
+      : [...savedIds, id];
+    persistSavedIds(next);
+    setSavedIds(next);
+  }, [savedIds]);
 
   const removeSavedJob = useCallback((id: number) => {
-    setSavedIds((current) => {
-      const next = current.filter((savedId) => savedId !== id);
-      persistSavedIds(next);
-      return next;
-    });
-  }, []);
+    const next = savedIds.filter((savedId) => savedId !== id);
+    persistSavedIds(next);
+    setSavedIds(next);
+  }, [savedIds]);
 
   const clearSavedJobs = useCallback(() => {
-    setSavedIds([]);
     persistSavedIds([]);
+    setSavedIds([]);
   }, []);
 
   const isSaved = useCallback((id: number) => savedIds.includes(id), [savedIds]);
 
-  return { savedIds, storageReady, removeSavedJob, clearSavedJobs, isSaved };
+  return { savedIds, storageReady, toggleSavedJob, removeSavedJob, clearSavedJobs, isSaved };
 }

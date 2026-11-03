@@ -8,6 +8,8 @@ import { Search, Filter, X, Loader2, Frown } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LISTING_CATEGORIES } from "@/lib/listing-categories";
+import type { ListingCategory } from "@workspace/api-client-react";
 
 export default function Jobs() {
   const searchString = useSearch();
@@ -17,13 +19,15 @@ export default function Jobs() {
   const [search, setSearch] = useState(searchParams.get("profession") || searchParams.get("search") || "");
   const [province, setProvince] = useState(searchParams.get("province") || "all");
   const [district, setDistrict] = useState(searchParams.get("district") || "all");
+  const [category, setCategory] = useState(searchParams.get("category") || "all");
 
   const { data: provincesData } = useListProvinces();
   
   const queryParams = {
     ...(search && { profession: search }),
     ...(province && province !== "all" && { province }),
-    ...(district && district !== "all" && { district })
+    ...(district && district !== "all" && { district }),
+    ...(category !== "all" && { category: category as ListingCategory })
   };
 
   const { data, isLoading, isError, refetch } = useListJobs(queryParams);
@@ -34,10 +38,11 @@ export default function Jobs() {
     if (search) params.set("profession", search);
     if (province && province !== "all") params.set("province", province);
     if (district && district !== "all") params.set("district", district);
+    if (category !== "all") params.set("category", category);
     
     const qs = params.toString();
     setLocation(qs ? `/jobs?${qs}` : "/jobs", { replace: true });
-  }, [search, province, district, setLocation]);
+  }, [search, province, district, category, setLocation]);
 
   // When province changes to 'all', reset district
   useEffect(() => {
@@ -53,9 +58,10 @@ export default function Jobs() {
     setSearch("");
     setProvince("all");
     setDistrict("all");
+    setCategory("all");
   };
 
-  const hasActiveFilters = search || province !== "all" || district !== "all";
+  const hasActiveFilters = search || province !== "all" || district !== "all" || category !== "all";
 
   return (
     <Layout>
@@ -103,6 +109,18 @@ export default function Jobs() {
                   {districtsOptions.map(d => (
                     <SelectItem key={d.id} value={d.name}>{d.name}</SelectItem>
                   ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="w-full md:w-48">
+              <Select value={category} onValueChange={setCategory}>
+                <SelectTrigger className="h-12 text-right dir-rtl">
+                  <SelectValue placeholder="كل التصنيفات" />
+                </SelectTrigger>
+                <SelectContent dir="rtl">
+                  <SelectItem value="all">كل التصنيفات</SelectItem>
+                  {LISTING_CATEGORIES.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>

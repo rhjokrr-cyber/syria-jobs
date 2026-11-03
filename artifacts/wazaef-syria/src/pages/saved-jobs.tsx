@@ -1,12 +1,11 @@
 import { useMemo } from "react";
 import { Link } from "wouter";
-import * as GeneratedApi from "../../../../lib/api-client-react/src/generated/api.ts";
+import { getGetJobQueryKey, useGetJob } from "@workspace/api-client-react";
 import type { Job } from "@workspace/api-client-react";
 import { Bookmark, BriefcaseBusiness, MapPin, Clock3, ArrowUpLeft, Trash2, AlertCircle } from "lucide-react";
 import { Layout } from "@/components/layout";
 import { useSavedJobs } from "@/hooks/use-saved-jobs";
-
-type SavedJob = Job & { expiresAt: string; category: string | null };
+import { expiryLabel } from "@/lib/listing-expiry";
 
 function dateLabel(value: string) {
   const date = new Date(value);
@@ -16,10 +15,10 @@ function dateLabel(value: string) {
 }
 
 function SavedJobRow({ jobId, onRemove }: { jobId: number; onRemove: (id: number) => void }) {
-  const { data, isLoading, isError, refetch } = GeneratedApi.useGetJob(jobId, {
-    query: { queryKey: GeneratedApi.getGetJobQueryKey(jobId), enabled: jobId > 0 },
+  const { data, isLoading, isError, refetch } = useGetJob(jobId, {
+    query: { queryKey: getGetJobQueryKey(jobId), enabled: jobId > 0, retry: false },
   });
-  const job = data as SavedJob | undefined;
+  const job = data;
 
   if (isLoading) {
     return (
@@ -59,7 +58,7 @@ function SavedJobRow({ jobId, onRemove }: { jobId: number; onRemove: (id: number
   return <JobCard job={job} expired={expired} onRemove={onRemove} />;
 }
 
-function JobCard({ job, expired, onRemove }: { job: SavedJob; expired: boolean; onRemove: (id: number) => void }) {
+function JobCard({ job, expired, onRemove }: { job: Job; expired: boolean; onRemove: (id: number) => void }) {
   return (
     <article className={`relative overflow-hidden rounded-2xl border bg-card p-5 shadow-sm transition-colors sm:p-6 ${expired || job.isHidden ? "border-border/80 opacity-80" : "border-card-border hover:border-primary/35"}`} data-testid={`card-saved-job-${job.id}`}>
       <div className="absolute inset-y-0 right-0 w-1 bg-primary/70" aria-hidden="true" />
@@ -76,9 +75,10 @@ function JobCard({ job, expired, onRemove }: { job: SavedJob; expired: boolean; 
             <span className="inline-flex items-center gap-2"><MapPin size={15} className="text-primary" aria-hidden="true" />{job.provinceName}، {job.districtName}</span>
             <span className="inline-flex items-center gap-2"><Clock3 size={15} aria-hidden="true" />نُشر في {dateLabel(job.createdAt)}</span>
           </div>
+          <p className="mt-3 text-xs font-semibold text-muted-foreground">{expired ? "انتهت الصلاحية" : expiryLabel(job.expiresAt)}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Link href={`/jobs/${job.id}`} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground transition hover:opacity-90" data-testid={`link-saved-detail-${job.id}`}>
+          <Link href={`/job/${job.id}`} className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground transition hover:opacity-90" data-testid={`link-saved-detail-${job.id}`}>
             تفاصيل الإعلان <ArrowUpLeft size={16} aria-hidden="true" />
           </Link>
           <button type="button" onClick={() => onRemove(job.id)} aria-label={`إزالة ${job.title} من المحفوظات`} title="إزالة من المحفوظات" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border text-muted-foreground transition hover:border-destructive/30 hover:bg-destructive/5 hover:text-destructive" data-testid={`button-remove-saved-${job.id}`}>
