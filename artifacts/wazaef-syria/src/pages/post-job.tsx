@@ -113,7 +113,7 @@ export default function PostJob() {
             </div>
 
             <form onSubmit={submit} className="space-y-7 p-5 md:p-9">
-              <div className="absolute left-[-10000px] top-auto h-px w-px overflow-hidden" aria-hidden="true">
+              <div className="sr-only" aria-hidden="true">
                 <label htmlFor="job-website">اترك هذا الحقل فارغاً</label>
                 <input id="job-website" name="honeypot" value={honeypot} onChange={(event) => setHoneypot(event.target.value)} tabIndex={-1} autoComplete="off" />
               </div>
